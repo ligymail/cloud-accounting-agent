@@ -1,0 +1,223 @@
+"""Pydantic 请求/响应模型。"""
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ORMModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- 租户 ----------
+class TenantCreate(BaseModel):
+    name: str
+    unified_credit_code: str | None = None
+    tax_type: str = "small"  # small/general
+    industry: str | None = None
+    plan: str = "free"
+
+
+class TenantOut(ORMModel):
+    id: str
+    name: str
+    unified_credit_code: str | None
+    tax_type: str
+    industry: str | None
+    plan: str
+    status: str
+
+
+# ---------- 科目 ----------
+class AccountCreate(BaseModel):
+    code: str
+    name: str
+    category: str
+    direction: str = "debit"
+    parent_id: str | None = None
+
+
+class AccountOut(ORMModel):
+    id: str
+    code: str
+    name: str
+    category: str
+    direction: str
+    parent_id: str | None
+    is_system: bool
+
+
+# ---------- 凭证 ----------
+class VoucherEntryIn(BaseModel):
+    account_id: str
+    direction: str  # debit/credit
+    amount: Decimal = Field(gt=0)
+    summary: str | None = None
+    aux: dict[str, Any] | None = None
+
+
+class VoucherEntryOut(ORMModel):
+    id: str
+    account_id: str
+    account_name: str = ""
+    account_code: str = ""
+    direction: str
+    amount: Decimal
+    summary: str | None
+    aux: dict | None
+    line_no: int
+
+
+class VoucherCreate(BaseModel):
+    tenant_id: str
+    voucher_no: str
+    period: str  # YYYY-MM
+    voucher_date: date
+    summary: str | None = None
+    source_type: str = "manual"  # auto/manual/import
+    source_ref: dict | None = None
+    confidence: Decimal | None = None
+    entries: list[VoucherEntryIn]
+
+
+class VoucherOut(ORMModel):
+    id: str
+    voucher_no: str
+    period: str
+    voucher_date: date
+    summary: str | None
+    source_type: str
+    confidence: Decimal | None
+    status: str
+    entries: list[VoucherEntryOut] = []
+
+
+# ---------- 银行流水 ----------
+class BankTransactionIn(BaseModel):
+    tenant_id: str
+    bank_account_id: str | None = None
+    trans_date: date
+    direction: str  # income/expense
+    amount: Decimal
+    balance: Decimal | None = None
+    counterparty: str | None = None
+    summary: str | None = None
+
+
+class BankTransactionOut(ORMModel):
+    id: str
+    trans_date: date
+    direction: str
+    amount: Decimal
+    balance: Decimal | None
+    counterparty: str | None
+    summary: str | None
+    status: str
+
+
+# ---------- 原始凭证 ----------
+class SourceDocumentIn(BaseModel):
+    tenant_id: str
+    type: str = "invoice"
+    file_url: str | None = None
+    ocr_text: str | None = None
+    structured_data: dict | None = None
+    invoice_no: str | None = None
+    amount: Decimal | None = None
+    tax_amount: Decimal | None = None
+    issue_date: date | None = None
+    seller: str | None = None
+    buyer: str | None = None
+
+
+class SourceDocumentOut(ORMModel):
+    id: str
+    type: str
+    invoice_no: str | None
+    amount: Decimal | None
+    tax_amount: Decimal | None
+    issue_date: date | None
+    seller: str | None
+    buyer: str | None
+    verify_status: str
+
+
+# ---------- 工资 ----------
+class EmployeeIn(BaseModel):
+    tenant_id: str
+    name: str
+    id_no: str | None = None
+    position: str | None = None
+    salary_base: Decimal | None = None
+    social_ins_base: Decimal | None = None
+    provident_base: Decimal | None = None
+    special_deductions: dict | None = None
+
+
+class EmployeeOut(ORMModel):
+    id: str
+    name: str
+    position: str | None
+    salary_base: Decimal | None
+    social_ins_base: Decimal | None
+    provident_base: Decimal | None
+    status: str
+
+
+# ---------- 固定资产 ----------
+class FixedAssetIn(BaseModel):
+    tenant_id: str
+    name: str
+    category: str = "fixed"
+    original_value: Decimal
+    residual_rate: Decimal = Decimal("0.05")
+    useful_life_months: int
+    depreciation_method: str = "straight"
+
+
+# ---------- 往来 ----------
+class CounterpartyIn(BaseModel):
+    tenant_id: str
+    name: str
+    type: str = "customer"
+
+
+class ReceivableItemIn(BaseModel):
+    tenant_id: str
+    counterparty_id: str
+    direction: str = "receivable"
+    amount: Decimal
+    balance: Decimal | None = None
+    due_date: date
+
+
+# ---------- 税务 ----------
+class TaxDeclareIn(BaseModel):
+    tenant_id: str
+    tax_type: str
+    period: str
+
+
+# ---------- Agent ----------
+class AgentChatIn(BaseModel):
+    tenant_id: str
+    message: str
+    conversation_id: str | None = None
+
+
+class AgentChatOut(BaseModel):
+    conversation_id: str
+    messages: list[dict[str, Any]]
+
+
+# ---------- 报表 ----------
+class DashboardOut(BaseModel):
+    period: str
+    revenue: Decimal = Decimal("0")
+    expense: Decimal = Decimal("0")
+    net_profit: Decimal = Decimal("0")
+    cashflow: Decimal = Decimal("0")
+    tax_payable: Decimal = Decimal("0")
+    pending_confirm: int = 0
+    tax_risks: int = 0

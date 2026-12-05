@@ -1,0 +1,45 @@
+const BASE = import.meta.env.VITE_API_BASE || '/api'
+
+async function request(path, options = {}) {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.detail || `请求失败 ${res.status}`)
+  }
+  return res.json()
+}
+
+export const api = {
+  // 初始化演示企业
+  bootstrap: () => request('/bootstrap', { method: 'POST' }),
+  // 租户
+  createTenant: (data) => request('/tenants', { method: 'POST', body: JSON.stringify(data) }),
+  getTenant: (id) => request(`/tenants/${id}`),
+  // 科目
+  listAccounts: (tid) => request(`/tenants/${tid}/accounts`),
+  // 凭证
+  createVoucher: (data) => request('/vouchers', { method: 'POST', body: JSON.stringify(data) }),
+  listVouchers: (tid) => request(`/tenants/${tid}/vouchers`),
+  getVoucher: (id) => request(`/vouchers/${id}`),
+  confirmVoucher: (id) => request(`/vouchers/${id}/confirm`, { method: 'PATCH' }),
+  // 原始凭证/OCR/流水
+  recognize: () => request('/documents/recognize'),
+  listTransactions: (tid, period) =>
+    request(`/tenants/${tid}/bank/transactions${period ? `?period=${period}` : ''}`),
+  // 员工/工资/资产/往来/税务
+  listEmployees: (tid) => request(`/tenants/${tid}/employees`),
+  calcPayroll: (tid, data) =>
+    request(`/tenants/${tid}/payrolls/calc`, { method: 'POST', body: JSON.stringify(data) }),
+  listAssets: (tid) => request(`/tenants/${tid}/assets`),
+  listReceivables: (tid) => request(`/tenants/${tid}/receivables`),
+  calcTax: (data) => request('/tax/calc', { method: 'POST', body: JSON.stringify(data) }),
+  listTaxRisks: (tid) => request(`/tenants/${tid}/tax/risks`),
+  // 报表
+  getDashboard: (tid, period) =>
+    request(`/tenants/${tid}/dashboard${period ? `?period=${period}` : ''}`),
+  // Agent
+  chat: (data) => request('/agent/chat', { method: 'POST', body: JSON.stringify(data) }),
+}
