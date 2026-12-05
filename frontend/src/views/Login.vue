@@ -33,7 +33,7 @@ async function tryDemo() {
   try {
     const r = await api.bootstrap()
     localStorage.setItem('tenant_id', r.tenant_id)
-    localStorage.removeItem('token')
+    localStorage.setItem('token', r.token)
     emit('authed')
   } catch (e) {
     error.value = e.message

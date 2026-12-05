@@ -7,19 +7,26 @@ from ..database import get_db
 from ..models import BankTransaction, SourceDocument
 from ..schemas import BankTransactionIn, SourceDocumentIn
 from ..services.ocr_service import recognize
+from .deps import get_current_tenant, verify_tenant
 
 router = APIRouter(tags=["documents"])
 
 
 @router.post("/documents/recognize")
-async def recognize_document():
+async def recognize_document(_: str = Depends(get_current_tenant)):
     """OCR 识别（可插拔 RapidOCR，默认 mock）。"""
     return await recognize()
 
 
 @router.post("/documents", status_code=201)
-async def create_document(payload: SourceDocumentIn, db: AsyncSession = Depends(get_db)):
-    doc = SourceDocument(**payload.model_dump())
+async def create_document(
+    payload: SourceDocumentIn,
+    token_tid: str = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
+):
+    data = payload.model_dump()
+    data["tenant_id"] = token_tid
+    doc = SourceDocument(**data)
     db.add(doc)
     await db.commit()
     await db.refresh(doc)
@@ -27,7 +34,9 @@ async def create_document(payload: SourceDocumentIn, db: AsyncSession = Depends(
 
 
 @router.get("/tenants/{tenant_id}/documents")
-async def list_documents(tenant_id: str, db: AsyncSession = Depends(get_db)):
+async def list_documents(
+    tenant_id: str, _: str = Depends(verify_tenant), db: AsyncSession = Depends(get_db)
+):
     stmt = (
         select(SourceDocument)
         .where(SourceDocument.tenant_id == tenant_id)
@@ -52,9 +61,13 @@ async def list_documents(tenant_id: str, db: AsyncSession = Depends(get_db)):
 
 @router.post("/bank/transactions", status_code=201)
 async def create_transaction(
-    payload: BankTransactionIn, db: AsyncSession = Depends(get_db)
+    payload: BankTransactionIn,
+    token_tid: str = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
 ):
-    txn = BankTransaction(**payload.model_dump(), status="pending")
+    data = payload.model_dump()
+    data["tenant_id"] = token_tid
+    txn = BankTransaction(**data, status="pending")
     db.add(txn)
     await db.commit()
     await db.refresh(txn)
@@ -63,7 +76,10 @@ async def create_transaction(
 
 @router.get("/tenants/{tenant_id}/bank/transactions")
 async def list_transactions(
-    tenant_id: str, period: str | None = None, db: AsyncSession = Depends(get_db)
+    tenant_id: str,
+    _: str = Depends(verify_tenant),
+    period: str | None = None,
+    db: AsyncSession = Depends(get_db),
 ):
     stmt = select(BankTransaction).where(BankTransaction.tenant_id == tenant_id)
     if period:

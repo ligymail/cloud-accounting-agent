@@ -75,7 +75,7 @@ async def _generate_reply(
 ) -> list[dict]:
     if settings.llm_provider != "mock":
         return await _llm_reply(db, tenant_id, message, history)
-    return _mock_reply(db, tenant_id, message)
+    return await _mock_reply(db, tenant_id, message)
 
 
 # --------------------------------------------------------------------------
@@ -157,7 +157,23 @@ def _parse_output(raw: str) -> list[dict]:
 # --------------------------------------------------------------------------
 # Mock 路径：规则引擎兜底
 # --------------------------------------------------------------------------
-def _mock_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dict]:
+async def _mock_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dict]:
+    dash = await get_dashboard(db, tenant_id, _current_period())
+    if any(k in message for k in ("赚", "利润", "多少", "经营", "收入")):
+        return [
+            {
+                "role": "agent",
+                "content_type": "kpi_card",
+                "content": "本月经营情况",
+                "payload": {
+                    "title": "经营概览",
+                    "kpis": [
+                        {"label": "净利润", "value": f"¥{dash['net_profit']:,.2f}"},
+                        {"label": "营业收入", "value": f"¥{dash['revenue']:,.2f}"},
+                    ],
+                },
+            }
+        ]
     return [{"role": "agent", "content_type": "text", "content": "（mock 模式）", "payload": None}]
 
 

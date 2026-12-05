@@ -26,14 +26,20 @@ from ..schemas import (
 from ..services import tax_service
 from ..services.report_service import get_dashboard
 from ..services.voucher_service import calc_depreciation
+from .deps import get_current_tenant, verify_tenant
 
 router = APIRouter(tags=["business"])
 
 
 # ---------- 员工 ----------
 @router.post("/tenants/{tenant_id}/employees", status_code=201)
-async def create_employee(tenant_id: str, payload: EmployeeIn, db: AsyncSession = Depends(get_db)):
-    emp = Employee(tenant_id=tenant_id, **payload.model_dump())
+async def create_employee(
+    tenant_id: str,
+    payload: EmployeeIn,
+    _: str = Depends(verify_tenant),
+    db: AsyncSession = Depends(get_db),
+):
+    emp = Employee(tenant_id=tenant_id, **payload.model_dump(exclude={"tenant_id"}))
     db.add(emp)
     await db.commit()
     await db.refresh(emp)
@@ -41,7 +47,9 @@ async def create_employee(tenant_id: str, payload: EmployeeIn, db: AsyncSession 
 
 
 @router.get("/tenants/{tenant_id}/employees")
-async def list_employees(tenant_id: str, db: AsyncSession = Depends(get_db)):
+async def list_employees(
+    tenant_id: str, _: str = Depends(verify_tenant), db: AsyncSession = Depends(get_db)
+):
     stmt = select(Employee).where(Employee.tenant_id == tenant_id)
     emps = list((await db.execute(stmt)).scalars().all())
     return [
@@ -61,6 +69,7 @@ async def list_employees(tenant_id: str, db: AsyncSession = Depends(get_db)):
 async def calc_payroll(
     tenant_id: str,
     payload: dict,
+    _: str = Depends(verify_tenant),
     db: AsyncSession = Depends(get_db),
 ):
     """计算个税与实发工资（累计预扣简化）。"""
@@ -83,13 +92,18 @@ async def calc_payroll(
 
 # ---------- 固定资产 ----------
 @router.post("/tenants/{tenant_id}/assets", status_code=201)
-async def create_asset(tenant_id: str, payload: FixedAssetIn, db: AsyncSession = Depends(get_db)):
+async def create_asset(
+    tenant_id: str,
+    payload: FixedAssetIn,
+    _: str = Depends(verify_tenant),
+    db: AsyncSession = Depends(get_db),
+):
     monthly = calc_depreciation(
         payload.original_value, payload.residual_rate, payload.useful_life_months
     )
     asset = FixedAsset(
         tenant_id=tenant_id,
-        **payload.model_dump(),
+        **payload.model_dump(exclude={"tenant_id"}),
         monthly_depreciation=monthly,
     )
     db.add(asset)
@@ -99,7 +113,9 @@ async def create_asset(tenant_id: str, payload: FixedAssetIn, db: AsyncSession =
 
 
 @router.get("/tenants/{tenant_id}/assets")
-async def list_assets(tenant_id: str, db: AsyncSession = Depends(get_db)):
+async def list_assets(
+    tenant_id: str, _: str = Depends(verify_tenant), db: AsyncSession = Depends(get_db)
+):
     stmt = select(FixedAsset).where(FixedAsset.tenant_id == tenant_id)
     assets = list((await db.execute(stmt)).scalars().all())
     return [
@@ -118,7 +134,9 @@ async def list_assets(tenant_id: str, db: AsyncSession = Depends(get_db)):
 
 # ---------- 月末计提 ----------
 @router.post("/tenants/{tenant_id}/accruals")
-async def run_accruals(tenant_id: str, period: str, db: AsyncSession = Depends(get_db)):
+async def run_accruals(
+    tenant_id: str, period: str, _: str = Depends(verify_tenant), db: AsyncSession = Depends(get_db)
+):
     """月末自动计提：固定资产折旧 + 无形资产摊销。"""
     stmt = select(FixedAsset).where(
         FixedAsset.tenant_id == tenant_id, FixedAsset.status == "active"
@@ -142,9 +160,12 @@ async def run_accruals(tenant_id: str, period: str, db: AsyncSession = Depends(g
 # ---------- 往来款 ----------
 @router.post("/tenants/{tenant_id}/counterparties", status_code=201)
 async def create_counterparty(
-    tenant_id: str, payload: CounterpartyIn, db: AsyncSession = Depends(get_db)
+    tenant_id: str,
+    payload: CounterpartyIn,
+    _: str = Depends(verify_tenant),
+    db: AsyncSession = Depends(get_db),
 ):
-    cp = Counterparty(tenant_id=tenant_id, **payload.model_dump())
+    cp = Counterparty(tenant_id=tenant_id, **payload.model_dump(exclude={"tenant_id"}))
     db.add(cp)
     await db.commit()
     await db.refresh(cp)
@@ -153,7 +174,10 @@ async def create_counterparty(
 
 @router.post("/tenants/{tenant_id}/receivables", status_code=201)
 async def create_receivable(
-    tenant_id: str, payload: ReceivableItemIn, db: AsyncSession = Depends(get_db)
+    tenant_id: str,
+    payload: ReceivableItemIn,
+    _: str = Depends(verify_tenant),
+    db: AsyncSession = Depends(get_db),
 ):
     balance = payload.balance if payload.balance is not None else payload.amount
     item = ReceivableItem(
@@ -171,7 +195,9 @@ async def create_receivable(
 
 
 @router.get("/tenants/{tenant_id}/receivables")
-async def list_receivables(tenant_id: str, db: AsyncSession = Depends(get_db)):
+async def list_receivables(
+    tenant_id: str, _: str = Depends(verify_tenant), db: AsyncSession = Depends(get_db)
+):
     stmt = (
         select(ReceivableItem, Counterparty.name)
         .join(Counterparty, ReceivableItem.counterparty_id == Counterparty.id)
@@ -194,9 +220,13 @@ async def list_receivables(tenant_id: str, db: AsyncSession = Depends(get_db)):
 
 # ---------- 税务 ----------
 @router.post("/tax/calc")
-async def calc_tax(payload: dict, db: AsyncSession = Depends(get_db)):
+async def calc_tax(
+    payload: dict,
+    token_tid: str = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
+):
     """算税：增值税 + 附加税 + 企业所得税。"""
-    tenant_id = payload["tenant_id"]
+    tenant_id = token_tid
     period = payload.get("period")
     tenant = await db.get(Tenant, tenant_id)
     if not tenant:
@@ -225,7 +255,9 @@ async def calc_tax(payload: dict, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/tenants/{tenant_id}/tax/risks")
-async def list_tax_risks(tenant_id: str, db: AsyncSession = Depends(get_db)):
+async def list_tax_risks(
+    tenant_id: str, _: str = Depends(verify_tenant), db: AsyncSession = Depends(get_db)
+):
     stmt = (
         select(TaxRisk)
         .where(TaxRisk.tenant_id == tenant_id)

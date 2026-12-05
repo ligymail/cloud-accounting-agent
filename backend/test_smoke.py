@@ -9,12 +9,28 @@ from app.seed import seed
 
 
 async def main() -> None:
+    from sqlalchemy import select
+
+    from app.config import settings
+    from app.models import User
+    from app.security import create_token
+
+    settings.llm_provider = "mock"  # 冒烟测试用规则引擎，避免依赖外部 LLM
+
     await init_db()
     async with async_session() as db:
         tid = await seed(db)
+        user = (
+            await db.execute(select(User).where(User.tenant_id == tid).limit(1))
+        ).scalar_one()
+        token = create_token(user.id, tid)
 
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as client:
         # 1. 健康检查
         r = await client.get("/health")
         assert r.status_code == 200, r.text

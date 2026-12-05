@@ -8,6 +8,7 @@ from ..database import get_db
 from ..models import Voucher, VoucherEntry
 from ..schemas import VoucherCreate
 from ..services.voucher_service import validate_balance
+from .deps import get_current_tenant, verify_tenant
 
 router = APIRouter(tags=["vouchers"])
 
@@ -40,7 +41,11 @@ def _voucher_dict(v: Voucher) -> dict:
 
 
 @router.post("/vouchers", status_code=201)
-async def create_voucher(payload: VoucherCreate, db: AsyncSession = Depends(get_db)):
+async def create_voucher(
+    payload: VoucherCreate,
+    token_tid: str = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
+):
     if not payload.entries:
         raise HTTPException(400, "凭证至少需要一条分录")
     ok, debit, credit = validate_balance(payload.entries)
@@ -48,7 +53,7 @@ async def create_voucher(payload: VoucherCreate, db: AsyncSession = Depends(get_
         raise HTTPException(400, f"借贷不平衡：借方 {debit} ≠ 贷方 {credit}")
 
     voucher = Voucher(
-        tenant_id=payload.tenant_id,
+        tenant_id=token_tid,
         voucher_no=payload.voucher_no,
         period=payload.period,
         voucher_date=payload.voucher_date,
@@ -78,7 +83,9 @@ async def create_voucher(payload: VoucherCreate, db: AsyncSession = Depends(get_
 
 
 @router.get("/tenants/{tenant_id}/vouchers")
-async def list_vouchers(tenant_id: str, db: AsyncSession = Depends(get_db)):
+async def list_vouchers(
+    tenant_id: str, _: str = Depends(verify_tenant), db: AsyncSession = Depends(get_db)
+):
     stmt = (
         select(Voucher)
         .where(Voucher.tenant_id == tenant_id)
@@ -90,18 +97,30 @@ async def list_vouchers(tenant_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/vouchers/{voucher_id}")
-async def get_voucher(voucher_id: str, db: AsyncSession = Depends(get_db)):
+async def get_voucher(
+    voucher_id: str,
+    token_tid: str = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
+):
     v = await _load_voucher(db, voucher_id)
     if not v:
         raise HTTPException(404, "凭证不存在")
+    if v.tenant_id != token_tid:
+        raise HTTPException(403, "无权访问该企业数据")
     return _voucher_dict(v)
 
 
 @router.patch("/vouchers/{voucher_id}/confirm")
-async def confirm_voucher(voucher_id: str, db: AsyncSession = Depends(get_db)):
+async def confirm_voucher(
+    voucher_id: str,
+    token_tid: str = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
+):
     v = await _load_voucher(db, voucher_id)
     if not v:
         raise HTTPException(404, "凭证不存在")
+    if v.tenant_id != token_tid:
+        raise HTTPException(403, "无权访问该企业数据")
     v.status = "confirmed"
     await db.commit()
     return _voucher_dict(await _load_voucher(db, voucher_id))
