@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>云账 · 小企业的 AI 好会计 — UI 交互图</title>
+<style>
+/* ============ 设计系统 · 深空科技 ============ */
+:root{
+  --bg:#060A14;
+  --bg-elev:#0B1120;
+  --surface:rgba(148,163,184,.06);
+  --surface-2:rgba(148,163,184,.10);
+  --border:rgba(160,185,235,.14);
+  --border-2:rgba(160,185,235,.24);
+  --text:#EDF2FC;
+  --text-2:#A7B2C8;
+  --text-3:#6C7891;
+  --brand:#3B82F6;
+  --cyan:#22D3EE;
+  --grad:linear-gradient(135deg,#3B82F6,#22D3EE);
+  --success:#34D399;--success-bg:rgba(52,211,153,.12);
+  --warning:#FBBF24;--warning-bg:rgba(251,191,36,.12);
+  --danger:#FB7185;--danger-bg:rgba(251,113,133,.12);
+  --info:#38BDF8;--info-bg:rgba(56,189,248,.12);
+  --radius:16px;
+  --font:-apple-system,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --font-num:"SF Pro Display","DIN Alternate","Roboto Mono",ui-monospace,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:var(--font);background:
+  radial-gradient(900px 500px at 12% -8%, rgba(59,130,246,.12) 0%, transparent 55%),
+  radial-gradient(700px 600px at 108% 6%, rgba(34,211,238,.07) 0%, transparent 50%),var(--bg);
+  color:var(--text);display:flex;flex-direction:column;align-items:center;padding:36px 20px 60px;min-height:100vh;-webkit-font-smoothing:antialiased}
+.page-title{text-align:center;margin-bottom:20px;z-index:1}
+.page-title h1{font-size:20px;font-weight:700;letter-spacing:-.4px}
+.page-title h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.page-title p{font-size:13px;color:var(--text-3);margin-top:5px}
+
+.phone{width:390px;height:844px;background:var(--bg);border-radius:44px;position:relative;overflow:hidden;display:flex;flex-direction:column;flex-shrink:0;z-index:1;
+  box-shadow:0 0 0 1px rgba(160,185,235,.16),0 0 0 11px #0A0F1C,0 0 0 12px rgba(160,185,235,.12),0 30px 70px rgba(0,0,0,.65)}
+.statusbar{height:46px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:14px;font-weight:600;font-family:var(--font-num);color:var(--text)}
+.statusbar .sb-right{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2)}
+.sb-dot{width:8px;height:8px;border-radius:50%;background:var(--text);display:inline-block}
+.sb-batt{width:20px;height:10px;border-radius:3px;border:1.5px solid var(--text-2);position:relative}
+.sb-batt::after{content:"";position:absolute;right:-3.5px;top:2px;width:2px;height:5px;background:var(--text-2);border-radius:1px}
+
+.screen{flex:1;position:relative;overflow:hidden;min-height:0;background:var(--bg)}
+.page{position:absolute;inset:0;overflow-y:auto;padding:6px 16px 22px;display:none;scrollbar-width:none;background:var(--bg)}
+.page.on{display:block}
+.page::-webkit-scrollbar{display:none}
+.subpage{position:absolute;inset:0;background:var(--bg);overflow-y:auto;padding:6px 16px 24px;display:none;z-index:30;scrollbar-width:none}
+.subpage.on{display:block}
+.subpage::-webkit-scrollbar{display:none}
+
+/* 通用 */
+.navbar{display:flex;align-items:center;gap:10px;margin:2px 0 16px}
+.navbar .back{width:34px;height:34px;border-radius:11px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text);cursor:pointer;flex-shrink:0}
+.navbar .t{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.navbar .spacer{flex:1}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.section-title{font-size:15px;font-weight:700;margin:20px 2px 12px;display:flex;align-items:center;justify-content:space-between;letter-spacing:-.2px}
+.section-title .more{font-size:12px;color:var(--cyan);font-weight:600;cursor:pointer}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.tag.high{background:var(--success-bg);color:var(--success)}
+.tag.low{background:var(--warning-bg);color:var(--warning)}
+.tag.info{background:var(--info-bg);color:var(--info)}
+.tag.danger{background:var(--danger-bg);color:var(--danger)}
+.tag.mute{background:var(--surface-2);color:var(--text-3)}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:600;border-radius:13px;padding:12px 16px;cursor:pointer;border:none}
+.btn-primary{background:var(--grad);color:#04101E}
+.btn-ghost{background:var(--surface-2);color:var(--text-2);border:1px solid var(--border-2)}
+.btn-soft{background:var(--info-bg);color:var(--cyan);border:1px solid var(--border)}
+.btn-sm{padding:8px 14px;font-size:13px;border-radius:10px}
+.icon{width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.row-kv{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;color:var(--text-2)}
+.row-kv .v{font-family:var(--font-num);color:var(--text);font-variant-numeric:tabular-nums}
+.row-kv .v.g{color:var(--success)}
+.row-kv .v.cyan{color:var(--cyan)}
+
+/* Tab 栏 */
+.tabbar{height:80px;flex-shrink:0;background:var(--bg-elev);border-top:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-around;padding:8px 4px 0;position:relative;z-index:2}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--text-3);cursor:pointer;width:60px;padding:4px 0;position:relative}
+.tab .icon{width:22px;height:22px}
+.tab.active{color:var(--cyan)}
+.tab.active .icon{stroke-width:2.2}
+
+/* ============ 首页 Dashboard ============ */
+.big-num{background:var(--surface);border-radius:var(--radius);padding:18px;border:1px solid var(--border);margin-bottom:12px}
+.big-num .l{font-size:12px;color:var(--text-3)}
+.big-num .n{font-size:32px;font-weight:800;font-family:var(--font-num);letter-spacing:-1px;margin-top:7px;font-variant-numeric:tabular-nums;color:var(--text)}
+.big-num .n b{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:800}
+.big-num .d{font-size:12px;color:var(--success);margin-top:6px}
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px}
+.kpi .lb{font-size:12px;color:var(--text-3)}
+.kpi .v{font-size:19px;font-weight:700;font-family:var(--font-num);margin-top:5px;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.kpi .d{font-size:11px;margin-top:3px}
+.kpi .d.up{color:var(--success)}
+.kpi .d.down{color:var(--danger)}
+.chart-card{background:var(--surface);border-radius:var(--radius);padding:15px;border:1px solid var(--border);margin-bottom:12px}
+.chart-card .cc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.chart-card .cc-t{font-size:14px;font-weight:700}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--text-3)}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:4px}
+.remind{background:var(--surface);border-radius:var(--radius);padding:13px 14px;border:1px solid var(--border);margin-bottom:10px;display:flex;gap:11px;align-items:center;cursor:pointer}
+.remind .r-ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.remind .r-t{font-size:13.5px;font-weight:600}
+.remind .r-s{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.remind .r-arrow{margin-left:auto;color:var(--text-3)}
+
+/* ============ 记账 · Agent 对话流 ============ */
+#page-book{flex-direction:column;padding:0 !important;overflow:hidden !important}
+#page-book.on{display:flex}
+.chat-top{flex-shrink:0;display:flex;align-items:center;gap:10px;padding:10px 16px 12px;border-bottom:1px solid var(--border);background:var(--bg-elev)}
+.chat-top .logo{width:36px;height:36px;border-radius:11px;background:var(--grad);color:#04101E;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex-shrink:0}
+.chat-top .co{font-size:15px;font-weight:700;letter-spacing:-.3px}
+.chat-top .co-sub{font-size:11px;color:var(--text-3);margin-top:1px;display:flex;align-items:center;gap:5px}
+.online-dot{width:6px;height:6px;border-radius:50%;background:var(--success);display:inline-block}
+.credit-pill{display:flex;align-items:center;gap:4px;background:var(--success-bg);color:var(--success);font-size:11px;font-weight:600;padding:5px 10px;border-radius:20px;margin-left:auto;flex-shrink:0;white-space:nowrap}
+.chat-scroll{flex:1;overflow-y:auto;padding:14px 14px 16px;scrollbar-width:none;min-height:0}
+.chat-scroll::-webkit-scrollbar{display:none}
+.time-stamp{text-align:center;font-size:11px;color:var(--text-3);margin:2px 0 14px;font-family:var(--font-num)}
+.msg-row{display:flex;margin-bottom:16px;align-items:flex-start}
+.msg-row.user{justify-content:flex-end}
+.msg-col{max-width:300px;display:flex;flex-direction:column;gap:8px}
+.agent-avatar{width:28px;height:28px;border-radius:9px;background:var(--grad);color:#04101E;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;margin-right:8px;margin-top:2px}
+.bubble{font-size:14px;line-height:1.55;padding:10px 13px;border-radius:14px}
+.bubble.agent{background:var(--surface-2);border:1px solid var(--border);border-top-left-radius:4px;color:var(--text)}
+.bubble.user{background:var(--grad);color:#04101E;border-top-right-radius:4px;font-weight:600}
+.a-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.a-card .ac-h{display:flex;align-items:center;gap:8px;padding:11px 13px 10px}
+.h-ic{width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.h-t{font-size:13px;font-weight:700}
+.h-sub{font-size:11px;color:var(--text-3);margin-left:auto}
+.sum-row{display:flex;align-items:center;gap:10px;padding:11px 13px;border-top:1px solid var(--border);cursor:pointer}
+.sum-row:active{background:var(--surface-2)}
+.sr-ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sr-t{font-size:13px;font-weight:600}
+.sr-s{font-size:11px;color:var(--text-3);margin-top:1px}
+.sr-arrow{margin-left:auto;color:var(--text-3)}
+.confirm-card{background:var(--surface);border:1px solid var(--border-2);border-radius:14px;overflow:hidden}
+.cc-head{padding:11px 13px 9px;display:flex;align-items:center;gap:8px}
+.cc-head .c-t{font-size:13px;font-weight:700;flex:1;min-width:0}
+.cc-head .c-no{font-size:11px;color:var(--text-3);font-family:var(--font-num)}
+.cc-body{padding:0 13px 11px;font-size:12.5px;color:var(--text-2);line-height:1.6}
+.cc-body .why{background:var(--warning-bg);border-radius:9px;padding:8px 10px;margin-top:8px;font-size:11.5px;color:var(--warning)}
+.cc-actions{display:flex;gap:8px;padding:0 13px 12px}
+.quick-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 9px;scrollbar-width:none}
+.quick-chips::-webkit-scrollbar{display:none}
+.qchip{flex-shrink:0;font-size:12px;font-weight:600;padding:6px 13px;border-radius:18px;background:var(--surface-2);border:1px solid var(--border-2);color:var(--text-2);cursor:pointer;white-space:nowrap}
+.composer{flex-shrink:0;padding:6px 14px 14px;background:var(--bg)}
+.composer .inp-wrap{display:flex;align-items:center;gap:9px;background:var(--surface-2);border:1px solid var(--border-2);border-radius:22px;padding:5px 6px 5px 14px}
+.composer input{flex:1;background:none;border:none;outline:none;color:var(--text);font-size:14px;font-family:var(--font);padding:7px 0;min-width:0}
+.composer input::placeholder{color:var(--text-3)}
+.composer .mic{color:var(--text-2);cursor:pointer;display:flex}
+.composer .send{width:34px;height:34px;border-radius:50%;background:var(--grad);color:#04101E;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+
+/* ============ 流水 ============ */
+.month-switch{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:14px}
+.month-switch .arrow{width:32px;height:32px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text-2);cursor:pointer}
+.month-switch .m{font-size:15px;font-weight:700;font-family:var(--font-num);min-width:110px;text-align:center}
+.flow-sum{display:flex;gap:10px;margin-bottom:14px}
+.flow-sum .fs{flex:1;background:var(--surface);border-radius:var(--radius);padding:13px;text-align:center;border:1px solid var(--border)}
+.flow-sum .fs .n{font-size:18px;font-weight:700;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.flow-sum .fs .l{font-size:11px;color:var(--text-3);margin-top:3px}
+.flow-date{font-size:12px;color:var(--text-3);margin:14px 2px 8px;font-family:var(--font-num);font-weight:600}
+.flow-item{display:flex;align-items:center;gap:11px;padding:12px 13px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:8px}
+.flow-item .f-ic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;font-weight:700}
+.flow-item .f-body{flex:1;min-width:0}
+.flow-item .f-t{font-size:13.5px;font-weight:600}
+.flow-item .f-s{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.flow-item .f-amt{font-family:var(--font-num);font-weight:700;font-size:14.5px;font-variant-numeric:tabular-nums;flex-shrink:0}
+.flow-item .f-amt.in{color:var(--success)}
+.flow-item .f-amt.out{color:var(--text)}
+
+/* ============ 报表 ============ */
+.seg{display:flex;background:var(--surface-2);border:1px solid var(--border);border-radius:13px;padding:3px;margin-bottom:14px}
+.seg .s{flex:1;text-align:center;font-size:12.5px;font-weight:600;padding:8px;border-radius:10px;color:var(--text-3);cursor:pointer}
+.seg .s.active{background:var(--grad);color:#04101E}
+.report-table{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);overflow:hidden;margin-bottom:12px}
+.report-table .rt-row{display:flex;justify-content:space-between;padding:11px 14px;font-size:13px;border-bottom:1px solid var(--border)}
+.report-table .rt-row:last-child{border-bottom:none}
+.report-table .rt-row .k{color:var(--text-2)}
+.report-table .rt-row .v{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:600}
+.report-table .rt-row.head{background:var(--surface-2);font-weight:700}
+.report-table .rt-row.total{font-weight:700;border-top:2px solid var(--border-2)}
+
+/* ============ 税务 ============ */
+.tax-row{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:9px}
+.tax-row .tr-ic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;font-weight:700}
+.tax-row .tr-body{flex:1}
+.tax-row .tr-t{font-size:13.5px;font-weight:600}
+.tax-row .tr-s{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.due-banner{background:var(--surface);border-radius:var(--radius);padding:14px;border:1px solid var(--border);margin-bottom:12px;display:flex;align-items:center;gap:12px}
+.due-banner .d-ic{width:42px;height:42px;border-radius:13px;background:var(--warning-bg);color:var(--warning);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.due-banner .d-t{font-size:14px;font-weight:700}
+.due-banner .d-s{font-size:12px;color:var(--text-2);margin-top:3px}
+.due-banner .d-amt{margin-left:auto;text-align:right}
+.due-banner .d-amt .a{font-size:17px;font-weight:800;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.due-banner .d-amt .l{font-size:11px;color:var(--text-3)}
+.cal-row{display:flex;align-items:center;gap:10px;padding:11px 13px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:8px}
+.cal-row .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.cal-row .dot.done{background:var(--success)}
+.cal-row .dot.pending{background:var(--warning)}
+.cal-row .dot.todo{background:var(--border-2)}
+.cal-row .c-t{font-size:13px;font-weight:600}
+.cal-row .c-s{font-size:11.5px;color:var(--text-3);margin-top:1px}
+.cal-row .c-tag{margin-left:auto;font-size:11px;font-weight:600;padding:4px 9px;border-radius:14px;white-space:nowrap}
+
+/* ============ 我的 ============ */
+.profile{display:flex;align-items:center;gap:13px;padding:16px 4px 14px}
+.profile .avatar{width:52px;height:52px;border-radius:16px;background:var(--grad);color:#04101E;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
+.profile .p-name{font-size:16px;font-weight:700}
+.profile .p-sub{font-size:12px;color:var(--text-3);margin-top:3px}
+.menu{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);overflow:hidden;margin-bottom:12px}
+.menu-item{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--border);cursor:pointer}
+.menu-item:last-child{border-bottom:none}
+.menu-item:active{background:var(--surface-2)}
+.mi-ic{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mi-t{font-size:14px;font-weight:600}
+.mi-s{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.mi-arrow{margin-left:auto;color:var(--text-3)}
+
+/* 风险中心 & 知识库 */
+.risk-sum{display:flex;gap:10px;margin-bottom:14px}
+.risk-sum .rs{flex:1;border-radius:var(--radius);padding:14px;text-align:center;border:1px solid var(--border);background:var(--surface)}
+.risk-sum .rs .n{font-size:24px;font-weight:800;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.risk-sum .rs .l{font-size:11px;color:var(--text-3);margin-top:2px}
+.risk-item{background:var(--surface);border-radius:var(--radius);padding:14px;border:1px solid var(--border);margin-bottom:10px;border-left:3px solid transparent}
+.risk-item.lv-danger{border-left-color:var(--danger)}
+.risk-item.lv-warning{border-left-color:var(--warning)}
+.risk-item.lv-info{border-left-color:var(--info)}
+.risk-item .ri-top{display:flex;align-items:center;gap:8px}
+.risk-item .ri-t{font-size:13.5px;font-weight:600;flex:1}
+.risk-item .ri-d{font-size:12px;color:var(--text-2);margin-top:7px;line-height:1.55}
+.kb-item{display:flex;align-items:center;gap:11px;padding:13px 14px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:9px}
+.kb-item .k-ic{width:34px;height:34px;border-radius:10px;background:var(--info-bg);color:var(--cyan);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;font-weight:700}
+.kb-item .k-t{font-size:13.5px;font-weight:600}
+.kb-item .k-s{font-size:11.5px;color:var(--text-3);margin-top:2px}
+
+/* 凭证详情 & 分户账 */
+.balance-ok{display:flex;align-items:center;gap:6px;border-top:1px solid var(--border);margin-top:8px;padding-top:10px;font-size:12.5px;color:var(--success);font-weight:600}
+.attach{display:flex;align-items:center;gap:10px;padding:11px 13px;background:var(--surface);border-radius:12px;border:1px solid var(--border);margin-bottom:8px}
+.attach .a-ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700}
+.attach .a-t{font-size:13px;font-weight:600}
+.attach .a-s{font-size:11px;color:var(--text-3);margin-top:1px}
+.ledger-table{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);overflow:hidden}
+.ledger-table .lt-head{display:flex;gap:6px;padding:10px 12px;background:var(--surface-2);font-size:11px;color:var(--text-3);font-weight:600}
+.ledger-table .lt-row{display:flex;gap:6px;padding:11px 12px;font-size:12px;border-top:1px solid var(--border);align-items:center}
+.lt-date{width:38px;font-family:var(--font-num);color:var(--text-3);flex-shrink:0}
+.lt-no{width:44px;font-family:var(--font-num);color:var(--text-2);flex-shrink:0;font-size:11px}
+.lt-desc{flex:1;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt-dr,.lt-cr{width:56px;text-align:right;font-family:var(--font-num);flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--text-2)}
+.lt-bal{width:64px;text-align:right;font-family:var(--font-num);flex-shrink:0;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
+
+/* 员工费用汇总 & 结账清单 */
+.emp-bar{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid var(--border)}
+.emp-bar:last-child{border-bottom:none}
+.emp-bar .e-name{width:52px;font-size:13px;font-weight:600;color:var(--text);flex-shrink:0}
+.emp-bar .e-track{flex:1;height:12px;background:var(--surface-2);border-radius:6px;overflow:hidden}
+.emp-bar .e-fill{height:100%;background:linear-gradient(90deg,#3B82F6,#22D3EE);border-radius:6px}
+.emp-bar .e-amt{width:72px;text-align:right;font-family:var(--font-num);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.close-item{display:flex;align-items:center;gap:10px;padding:12px 13px;border-bottom:1px solid var(--border)}
+.close-item:last-child{border-bottom:none}
+.close-item .ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--border-2);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;color:#04101E}
+.close-item .ck.done{background:var(--grad);border-color:transparent}
+.close-item .ci-t{font-size:13px;font-weight:600}
+.close-item .ci-s{font-size:11px;color:var(--text-3);margin-top:1px}
+
+@media (max-width:460px){
+  body{padding:0}
+  .page-title{display:none}
+  .phone{width:100vw;height:100vh;border-radius:0;box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="page-title"><h1><span>云账</span> · 小企业的 AI 好会计</h1><p>移动端 UI 交互原型 · 6 大功能页 · 点击可交互</p></div>
+
+<div class="phone">
+  <div class="statusbar"><span>9:41</span>
+    <span class="sb-right"><svg width="15" height="11" viewBox="0 0 15 11" fill="none"><rect x="0" y="6" width="3" height="5" rx="1" fill="currentColor"/><rect x="4" y="4" width="3" height="7" rx="1" fill="currentColor"/><rect x="8" y="2" width="3" height="9" rx="1" fill="currentColor"/><rect x="12" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".4"/></svg><span class="sb-dot"></span><span class="sb-batt"></span></span>
+  </div>
+
+  <div class="screen">
+
+    <!-- ===== 1. 首页 Dashboard ===== -->
+    <div class="page on" id="page-home">
+      <div class="navbar"><div class="t">星辰设计工作室</div><div class="spacer"></div><span class="tag high">经营良好</span><span class="tag info">12 月</span></div>
+      <div class="big-num">
+        <div class="l">本月净利润</div>
+        <div class="n"><b>¥34,240</b></div>
+        <div class="d">↑ 较上月 +8.2%</div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="lb">本月收入</div><div class="v">¥86,420</div><div class="d up">↑ 12.4%</div></div>
+        <div class="kpi"><div class="lb">本月支出</div><div class="v">¥52,180</div><div class="d down">↑ 3.1%</div></div>
+        <div class="kpi"><div class="lb">现金流</div><div class="v" style="color:var(--cyan)">¥21,350</div><div class="d up">净流入</div></div>
+        <div class="kpi"><div class="lb">待缴税额</div><div class="v" style="color:var(--warning)">¥8,150</div><div class="d">增值税 + 附加</div></div>
+      </div>
+      <div class="chart-card">
+        <div class="cc-h"><div class="cc-t">收支趋势</div><div class="legend"><span><i style="background:var(--brand)"></i>收入</span><span><i style="background:var(--border-2)"></i>支出</span></div></div>
+        <svg viewBox="0 0 340 110" width="100%" height="110">
+          <defs><linearGradient id="gInc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs>
+          <line x1="0" y1="82" x2="340" y2="82" stroke="rgba(160,185,235,.16)" stroke-width="1"/>
+          <rect x="18" y="48" width="22" height="34" rx="4" fill="rgba(148,163,184,.14)"/><rect x="66" y="38" width="22" height="44" rx="4" fill="rgba(148,163,184,.14)"/><rect x="114" y="52" width="22" height="30" rx="4" fill="rgba(148,163,184,.14)"/><rect x="162" y="32" width="22" height="50" rx="4" fill="rgba(148,163,184,.14)"/><rect x="210" y="42" width="22" height="40" rx="4" fill="rgba(148,163,184,.14)"/><rect x="258" y="26" width="22" height="56" rx="4" fill="rgba(148,163,184,.14)"/><rect x="306" y="20" width="22" height="62" rx="4" fill="rgba(148,163,184,.14)"/>
+          <rect x="18" y="18" width="22" height="64" rx="4" fill="url(#gInc)"/><rect x="66" y="12" width="22" height="70" rx="4" fill="url(#gInc)"/><rect x="114" y="22" width="22" height="60" rx="4" fill="url(#gInc)"/><rect x="162" y="8" width="22" height="74" rx="4" fill="url(#gInc)"/><rect x="210" y="16" width="22" height="66" rx="4" fill="url(#gInc)"/><rect x="258" y="4" width="22" height="78" rx="4" fill="url(#gInc)"/><rect x="306" y="2" width="22" height="80" rx="4" fill="url(#gInc)"/>
+        </svg>
+      </div>
+      <div class="chart-card">
+        <div class="cc-h"><div class="cc-t">费用构成</div><div class="legend"><span><i style="background:var(--cyan)"></i>本月支出</span></div></div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:var(--text-2);width:44px">工资</span><div style="flex:1;height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden"><div style="width:52%;height:100%;background:linear-gradient(90deg,#3B82F6,#22D3EE);border-radius:5px"></div></div><span style="font-size:11px;color:var(--text-3);font-family:var(--font-num)">¥27,100</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:var(--text-2);width:44px">房租</span><div style="flex:1;height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden"><div style="width:15%;height:100%;background:linear-gradient(90deg,#3B82F6,#22D3EE);border-radius:5px"></div></div><span style="font-size:11px;color:var(--text-3);font-family:var(--font-num)">¥8,000</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:var(--text-2);width:44px">采购</span><div style="flex:1;height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden"><div style="width:11%;height:100%;background:linear-gradient(90deg,#3B82F6,#22D3EE);border-radius:5px"></div></div><span style="font-size:11px;color:var(--text-3);font-family:var(--font-num)">¥5,500</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:var(--text-2);width:44px">其他</span><div style="flex:1;height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden"><div style="width:6%;height:100%;background:linear-gradient(90deg,#3B82F6,#22D3EE);border-radius:5px"></div></div><span style="font-size:11px;color:var(--text-3);font-family:var(--font-num)">¥3,080</span></div>
+        </div>
+      </div>
+      <div class="section-title">今日提醒</div>
+      <div class="remind" onclick="goTab(1)"><div class="r-ic" style="background:var(--warning-bg);color:var(--warning)"><svg class="icon" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 4.3L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 4.3a2 2 0 00-3.4 0z"/></svg></div><div><div class="r-t">3 笔记账待确认</div><div class="r-s">低置信度 · 去记账里处理</div></div><span class="r-arrow">›</span></div>
+      <div class="remind" onclick="goTab(4)"><div class="r-ic" style="background:var(--danger-bg);color:var(--danger)"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></div><div><div class="r-t">1 项申报待处理</div><div class="r-s">增值税 · 10 月 22 日截止</div></div><span class="r-arrow">›</span></div>
+      <div class="remind" onclick="openSub('sub-risk')"><div class="r-ic" style="background:var(--info-bg);color:var(--cyan)"><svg class="icon" viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></div><div><div class="r-t">1 项税务风险提示</div><div class="r-s">本期税负率偏低</div></div><span class="r-arrow">›</span></div>
+    </div>
+
+    <!-- ===== 2. 记账 · Agent 对话流 ===== -->
+    <div class="page" id="page-book">
+      <div class="chat-top">
+        <div class="logo">云</div>
+        <div style="flex:1;min-width:0"><div class="co">AI 好会计</div><div class="co-sub"><span class="online-dot"></span>在线 · 已自动入账 32 笔</div></div>
+        <div class="credit-pill"><svg class="icon" width="13" height="13" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>A 级</div>
+      </div>
+      <div class="chat-scroll" id="chat-scroll">
+        <div class="time-stamp">今天 09:41</div>
+        <div class="msg-row agent"><div class="agent-avatar">云</div><div class="msg-col">
+          <div class="bubble agent">早上好，李总。我已处理完昨夜到账的流水和发票。</div>
+          <div class="a-card">
+            <div class="ac-h"><div class="h-ic" style="background:var(--info-bg);color:var(--info)"><svg class="icon" viewBox="0 0 24 24"><path d="M3 13h4l2-6 4 12 2-6h6"/></svg></div><div class="h-t">今日摘要</div><div class="h-sub">32 笔已自动</div></div>
+            <div class="sum-row" onclick="goTab(2)"><div class="sr-ic" style="background:var(--warning-bg);color:var(--warning)"><svg class="icon" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 4.3L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 4.3a2 2 0 00-3.4 0z"/></svg></div><div><div class="sr-t">3 笔记账待确认</div><div class="sr-s">去流水查看明细</div></div><span class="sr-arrow">›</span></div>
+            <div class="sum-row" onclick="goTab(4)"><div class="sr-ic" style="background:var(--danger-bg);color:var(--danger)"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></div><div><div class="sr-t">1 项申报待处理</div><div class="sr-s">去税务里导出</div></div><span class="sr-arrow">›</span></div>
+            <div class="sum-row" onclick="openSub('sub-risk')"><div class="sr-ic" style="background:var(--info-bg);color:var(--cyan)"><svg class="icon" viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></div><div><div class="sr-t">1 项风险提示</div><div class="sr-s">税负率偏低</div></div><span class="sr-arrow">›</span></div>
+          </div>
+        </div></div>
+        <div class="msg-row user"><div class="msg-col"><div class="bubble user">这个月赚多少？</div></div></div>
+        <div class="msg-row agent"><div class="agent-avatar">云</div><div class="msg-col"><div class="bubble agent">本月净利润 <b style="color:var(--cyan)">¥34,240</b>，毛利率 39.6%。完整数据在首页看板。</div></div></div>
+        <div class="msg-row agent"><div class="agent-avatar">云</div><div class="msg-col">
+          <div class="bubble agent">有一笔支出我拿不准，需要你确认：</div>
+          <div class="confirm-card" id="confirm-card">
+            <div class="cc-head"><span class="tag low">低置信度</span><span class="c-t">一笔 ¥2,860 支出</span><span class="c-no">#202612-030</span></div>
+            <div class="cc-body">收款方「XX 数码城」，历史无往来记录。<div class="why">AI 判断：疑似「办公设备采购」或「差旅费用」，置信度较低。</div></div>
+            <div class="cc-actions"><div class="btn btn-primary btn-sm" style="flex:1" onclick="confirmVoucher()">确认为办公设备</div><div class="btn btn-ghost btn-sm" style="flex:1">修改科目</div></div><div style="padding:0 13px 12px;font-size:12px;color:var(--cyan);font-weight:600;cursor:pointer" onclick="openSub('sub-voucher')">查看完整凭证 ›</div>
+          </div>
+        </div></div>
+      </div>
+      <div class="composer">
+        <div class="quick-chips">
+          <div class="qchip" onclick="ask('这个月赚多少？')">这个月赚多少？</div>
+          <div class="qchip" onclick="ask('要交多少税？')">要交多少税？</div>
+          <div class="qchip" onclick="ask('有什么风险？')">有什么风险？</div>
+        </div>
+        <div class="inp-wrap">
+          <input id="chat-input" placeholder="问我任何财务问题…" onkeydown="if(event.key==='Enter')send()">
+          <div class="mic"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 013 3v7a3 3 0 11-6 0V5a3 3 0 013-3z"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></div>
+          <div class="send" onclick="send()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 3. 流水 ===== -->
+    <div class="page" id="page-flow">
+      <div class="navbar"><div class="t">流水</div><div class="spacer"></div><span class="tag info" style="cursor:pointer" onclick="openSub('sub-emp-expense')">员工汇总</span><span class="tag info">招商</span></div>
+      <div class="month-switch">
+        <div class="arrow" onclick="shiftMonth(-1)"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+        <div class="m" id="month-label">2026 年 12 月</div>
+        <div class="arrow" onclick="shiftMonth(1)"><svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
+      <div class="flow-sum">
+        <div class="fs"><div class="n" style="color:var(--success)" id="sum-in">¥86,420</div><div class="l">本月收入</div></div>
+        <div class="fs"><div class="n" id="sum-out">¥52,180</div><div class="l">本月支出</div></div>
+        <div class="fs"><div class="n" style="color:var(--cyan)" id="sum-net">¥34,240</div><div class="l">净流入</div></div>
+      </div>
+      <div id="flow-list"></div>
+    </div>
+
+    <!-- ===== 4. 报表 ===== -->
+    <div class="page" id="page-report">
+      <div class="navbar"><div class="t">报表</div><div class="spacer"></div><span class="tag info" style="cursor:pointer" onclick="openSub('sub-close')">月末结账</span><span class="tag info">12 月</span></div>
+      <div class="seg"><div class="s active">利润表</div><div class="s">资产负债表</div><div class="s">现金流量</div></div>
+      <div class="chart-card">
+        <div class="cc-h"><div class="cc-t">费用构成</div><div class="legend"><span><i style="background:var(--cyan)"></i>费用</span></div></div>
+        <svg viewBox="0 0 340 90" width="100%" height="90">
+          <rect x="10" y="20" width="180" height="14" rx="4" fill="#3B82F6"/>
+          <rect x="10" y="40" width="120" height="14" rx="4" fill="#22D3EE"/>
+          <rect x="10" y="60" width="70" height="14" rx="4" fill="#8B5CF6"/>
+        </svg>
+      </div>
+      <div class="report-table">
+        <div class="rt-row head"><span>项目</span><span>金额</span></div>
+        <div class="rt-row"><span class="k">营业收入</span><span class="v">¥86,420</span></div>
+        <div class="rt-row"><span class="k">营业成本</span><span class="v">¥28,400</span></div>
+        <div class="rt-row"><span class="k">费用合计</span><span class="v">¥23,780</span></div>
+        <div class="rt-row total"><span>净利润</span><span class="v cyan">¥34,240</span></div>
+      </div>
+      <div class="section-title">员工费用 <span class="more" onclick="openSub('sub-emp-expense')">查看汇总</span></div>
+      <div class="card" style="overflow:hidden">
+        <div class="emp-bar"><span class="e-name">张伟</span><div class="e-track"><div class="e-fill" style="width:100%"></div></div><span class="e-amt">¥3,720</span></div>
+        <div class="emp-bar"><span class="e-name">王芳</span><div class="e-track"><div class="e-fill" style="width:58%"></div></div><span class="e-amt">¥2,150</span></div>
+        <div class="emp-bar"><span class="e-name">李强</span><div class="e-track"><div class="e-fill" style="width:40%"></div></div><span class="e-amt">¥1,480</span></div>
+        <div class="emp-bar"><span class="e-name">赵敏</span><div class="e-track"><div class="e-fill" style="width:28%"></div></div><span class="e-amt">¥1,050</span></div>
+      </div>
+    </div>
+
+    <!-- ===== 5. 税务 ===== -->
+    <div class="page" id="page-tax">
+      <div class="navbar"><div class="t">税务</div><div class="spacer"></div><span class="tag info" style="cursor:pointer" onclick="openSub('sub-invoice')">发票管理</span><span class="tag info">一般纳税人</span></div>
+      <div class="due-banner"><div class="d-ic"><svg class="icon" width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></div><div><div class="d-t">增值税 · 10 月 22 日截止</div><div class="d-s">已算税 · 待导出申报</div></div><div class="d-amt"><div class="a" style="color:var(--warning)">¥8,150</div><div class="l">应缴</div></div></div>
+      <div class="section-title">税务状态</div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--warning-bg);color:var(--warning)">增</div><div class="tr-body"><div class="tr-t">增值税</div><div class="tr-s">销项 − 进项 − 留抵 · 待申报</div></div><span class="tag low">待申报</span></div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--success-bg);color:var(--success)">个</div><div class="tr-body"><div class="tr-t">个人所得税</div><div class="tr-s">本月已申报 · 已缴款</div></div><span class="tag high">已完成</span></div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--info-bg);color:var(--info)">企</div><div class="tr-body"><div class="tr-t">企业所得税</div><div class="tr-s">季报 · 2027 年 1 月</div></div><span class="tag mute">未到期</span></div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--surface-2);color:var(--text-2)">印</div><div class="tr-body"><div class="tr-t">印花税</div><div class="tr-s">按次 · 本月无</div></div><span class="tag mute">无</span></div>
+      <div class="section-title">申报日历</div>
+      <div class="cal-row"><span class="dot done"></span><div><div class="c-t">个人所得税</div><div class="c-s">本月已申报</div></div><span class="c-tag" style="background:var(--success-bg);color:var(--success)">已完成</span></div>
+      <div class="cal-row"><span class="dot pending"></span><div><div class="c-t">增值税 + 附加税</div><div class="c-s">10 月 22 日截止</div></div><span class="c-tag" style="background:var(--warning-bg);color:var(--warning)">待申报</span></div>
+      <div class="cal-row"><span class="dot todo"></span><div><div class="c-t">企业所得税（季报）</div><div class="c-s">2027 年 1 月</div></div><span class="c-tag" style="background:var(--surface-2);color:var(--text-3)">未到期</span></div>
+      <div class="section-title">税务预警 <span class="more" onclick="openSub('sub-risk')">查看全部</span></div>
+      <div class="tax-row" onclick="openSub('sub-risk')"><div class="tr-ic" style="background:var(--warning-bg);color:var(--warning)">!</div><div class="tr-body"><div class="tr-t">税负率偏低</div><div class="tr-s">1.2% · 低于行业参考 2%–4%</div></div><span class="r-arrow">›</span></div>
+      <div class="btn btn-primary" style="margin-top:6px"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>导出增值税申报表</div>
+      <div class="section-title">年度事项 <span class="more" onclick="openSub('sub-annual')">查看全部</span></div>
+      <div class="tax-row" onclick="openSub('sub-annual')"><div class="tr-ic" style="background:var(--warning-bg);color:var(--warning)">年</div><div class="tr-body"><div class="tr-t">年度事项</div><div class="tr-s">汇算清缴 · 工商年报 · 年终盘点</div></div><span class="r-arrow">›</span></div>
+    </div>
+
+    <!-- ===== 6. 我的 ===== -->
+    <div class="page" id="page-mine">
+      <div class="profile"><div class="avatar">李</div><div><div class="p-name">李总</div><div class="p-sub">星辰设计工作室 · 管理员</div></div></div>
+      <div class="menu">
+        <div class="menu-item"><div class="mi-ic" style="background:var(--info-bg);color:var(--info)"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 15h3"/></svg></div><div><div class="mi-t">账簿设置</div><div class="mi-s">会计制度 · 科目 · 期间</div></div><div class="mi-arrow">›</div></div>
+        <div class="menu-item"><div class="mi-ic" style="background:var(--surface-2);color:var(--text-2)"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></div><div><div class="mi-t">科目与规则</div><div class="mi-s">科目映射 · 自动化阈值</div></div><div class="mi-arrow">›</div></div>
+        <div class="menu-item" onclick="openSub('sub-ledger')"><div class="mi-ic" style="background:var(--surface-2);color:var(--text-2)"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div><div><div class="mi-t">分户账</div><div class="mi-s">科目 · 往来单位明细账</div></div><div class="mi-arrow">›</div></div>
+        <div class="menu-item" onclick="openSub('sub-receivable')"><div class="mi-ic" style="background:var(--danger-bg);color:var(--danger)"><svg class="icon" viewBox="0 0 24 24"><path d="M12 8v4l3 3M12 2a10 10 0 100 20 10 10 0 000-20z"/></svg></div><div><div class="mi-t">往来款催收</div><div class="mi-s">账龄分析 · 逾期提醒</div></div><span class="tag danger" style="margin-left:auto">1 逾期</span><div class="mi-arrow">›</div></div>
+        <div class="menu-item" onclick="openSub('sub-payroll')"><div class="mi-ic" style="background:var(--success-bg);color:var(--success)"><svg class="icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 00-3-3.87M16 3.13A4 4 0 0116 11"/></svg></div><div><div class="mi-t">工资薪金</div><div class="mi-s">工资表 · 个税计算</div></div><div class="mi-arrow">›</div></div>
+        <div class="menu-item" onclick="openSub('sub-kb')"><div class="mi-ic" style="background:var(--info-bg);color:var(--cyan)"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 0c0 2-2.5 2-2.5 3M12 17h.01"/></svg></div><div><div class="mi-t">财务知识库</div><div class="mi-s">财税政策 · 常见问答</div></div><div class="mi-arrow">›</div></div>
+      </div>
+      <div class="menu">
+        <div class="menu-item"><div class="mi-ic" style="background:var(--surface-2);color:var(--text-2)"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09a1.7 1.7 0 00-1-1.55 1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.7 1.7 0 00.34-1.87 1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09a1.7 1.7 0 001.55-1 1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06a1.7 1.7 0 001.87.34h.09a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.55 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06a1.7 1.7 0 00-.34 1.87v.09a1.7 1.7 0 001.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.55 1z"/></svg></div><div><div class="mi-t">设置</div><div class="mi-s">权限 · 备份 · 关于</div></div><div class="mi-arrow">›</div></div>
+      </div>
+    </div>
+
+    <!-- ===== 二级页：风险中心 ===== -->
+    <div class="subpage" id="sub-risk">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">风险中心</div><div class="spacer"></div></div>
+      <div class="risk-sum">
+        <div class="rs" style="border-top:3px solid var(--danger)"><div class="n" style="color:var(--danger)">1</div><div class="l">严重</div></div>
+        <div class="rs" style="border-top:3px solid var(--warning)"><div class="n" style="color:var(--warning)">2</div><div class="l">警告</div></div>
+        <div class="rs" style="border-top:3px solid var(--info)"><div class="n" style="color:var(--info)">3</div><div class="l">提示</div></div>
+      </div>
+      <div class="section-title">企业税务状态</div>
+      <div class="card" style="padding:13px 14px;display:flex;align-items:center;gap:11px"><div class="tr-ic" style="width:40px;height:40px;background:var(--success-bg);color:var(--success)"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div><div><div style="font-size:14px;font-weight:700">整体状态良好</div><div style="font-size:12px;color:var(--text-3);margin-top:2px">纳税信用 A 级 · 无逾期记录</div></div></div>
+      <div class="section-title">风险提示</div>
+      <div class="risk-item lv-warning"><div class="ri-top"><span class="tag low">警告</span><span class="ri-t">税负率偏低</span></div><div class="ri-d">本期增值税税负率 1.2%，低于行业参考区间（2%–4%），建议复核进销项是否完整归集。</div></div>
+      <div class="risk-item lv-danger"><div class="ri-top"><span class="tag danger">严重</span><span class="ri-t">1 张发票疑似不得抵扣</span></div><div class="ri-d">「员工聚餐」发票用途为集体福利，应作进项转出，否则存在多抵进项风险。</div></div>
+      <div class="risk-item lv-info"><div class="ri-top"><span class="tag info">提示</span><span class="ri-t">可享受小微企业所得税优惠</span></div><div class="ri-d">本季应纳税所得额符合小型微利企业条件，可适用分段优惠税率。</div></div>
+    </div>
+
+    <!-- ===== 二级页：工资 ===== -->
+    <div class="subpage" id="sub-payroll">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">工资薪金</div><div class="spacer"></div><span class="tag info">12 月</span></div>
+      <div class="big-num"><div class="l">本月实发合计</div><div class="n"><b>¥46,320</b></div><div class="d" style="color:var(--cyan)">6 名员工 · 已自动生成分录</div></div>
+      <div class="card" style="padding:8px 14px;margin-bottom:12px">
+        <div class="row-kv"><span>应发工资</span><span class="v">¥58,000.00</span></div>
+        <div class="row-kv"><span>社保公积金（个人）</span><span class="v">− ¥6,380.00</span></div>
+        <div class="row-kv"><span>个人所得税</span><span class="v">− ¥5,300.00</span></div>
+        <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:10px;display:flex;justify-content:space-between;font-size:14px;font-weight:700"><span>实发合计</span><span class="v cyan">¥46,320.00</span></div>
+      </div>
+      <div class="section-title">员工明细</div>
+      <div class="flow-item"><div class="f-ic" style="background:var(--surface-2);color:var(--text-2)">张</div><div class="f-body"><div class="f-t">张伟 · 设计师</div><div class="f-s">个税 ¥860</div></div><div class="f-amt out">¥8,940</div></div>
+      <div class="flow-item"><div class="f-ic" style="background:var(--surface-2);color:var(--text-2)">王</div><div class="f-body"><div class="f-t">王芳 · 设计师</div><div class="f-s">个税 ¥620</div></div><div class="f-amt out">¥7,980</div></div>
+      <div class="btn btn-primary" style="margin-top:8px"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>导出个税工资表</div>
+    </div>
+
+    <!-- ===== 二级页：财务知识库 ===== -->
+    <div class="subpage" id="sub-kb">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">财务知识库</div><div class="spacer"></div></div>
+      <div class="kb-item"><div class="k-ic">税</div><div><div class="k-t">小规模纳税人季度免征标准</div><div class="k-s">季度销售额 ≤ 30 万免征增值税</div></div></div>
+      <div class="kb-item"><div class="k-ic">抵</div><div><div class="k-t">哪些进项税额不能抵扣？</div><div class="k-s">集体福利 · 个人消费 · 免税项目等</div></div></div>
+      <div class="kb-item"><div class="k-ic">票</div><div><div class="k-t">数电票如何验真与归档？</div><div class="k-s">税务数字账户 · 电子凭证标准</div></div></div>
+      <div class="kb-item"><div class="k-ic">工</div><div><div class="k-t">工资薪金个税怎么算？</div><div class="k-s">累计预扣法 · 7 项专项附加扣除</div></div></div>
+    </div>
+
+    <!-- ===== 二级页：凭证详情 ===== -->
+    <div class="subpage" id="sub-voucher">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">凭证详情</div><div class="spacer"></div><span class="tag low">待确认</span></div>
+      <div class="card" style="padding:8px 14px">
+        <div class="row-kv"><span>凭证字号</span><span class="v">记字 #202612-030</span></div>
+        <div class="row-kv"><span>制单日期</span><span class="v">2026-12-04</span></div>
+        <div class="row-kv"><span>摘要</span><span class="v">采购办公设备</span></div>
+        <div class="row-kv"><span>报销人 / 经办人</span><span class="v">张伟（设计师）</span></div>
+        <div class="row-kv"><span>生成方式</span><span class="v">AI 自动 · 待人工确认</span></div>
+      </div>
+      <div class="section-title">借贷分录</div>
+      <div class="card" style="padding:8px 14px">
+        <div class="row-kv"><span>借 · 固定资产 — 办公设备</span><span class="v">¥2,860.00</span></div>
+        <div class="row-kv"><span>贷 · 银行存款 — 招商银行</span><span class="v">¥2,860.00</span></div>
+        <div class="balance-ok"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>借贷平衡 · 合计 ¥2,860.00</div>
+      </div>
+      <div class="section-title">原始凭证（附件）</div>
+      <div class="attach"><div class="a-ic" style="background:var(--info-bg);color:var(--info)">票</div><div><div class="a-t">数电专票 · 办公电脑</div><div class="a-s">税额 ¥329.00 · 已验真</div></div><span style="margin-left:auto;font-size:12px;color:var(--cyan)">查看 ›</span></div>
+      <div class="attach"><div class="a-ic" style="background:var(--success-bg);color:var(--success)">回</div><div><div class="a-t">银行回单 · 招商银行</div><div class="a-s">支出 ¥2,860.00</div></div><span style="margin-left:auto;font-size:12px;color:var(--cyan)">查看 ›</span></div>
+      <div class="section-title">AI 生成依据</div>
+      <div class="card" style="padding:12px 14px">
+        <div style="margin-bottom:6px"><span class="tag low">置信度 62%</span></div>
+        <div style="font-size:12.5px;color:var(--text-2);line-height:1.6">收款方「XX 数码城」历史无往来记录，根据品目关键词「电脑」匹配到「固定资产—办公设备」，置信度较低，建议人工复核。</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <div class="btn btn-primary" style="flex:1">确认为办公设备</div>
+        <div class="btn btn-ghost" style="flex:1">修改科目</div>
+      </div>
+    </div>
+
+    <!-- ===== 二级页：分户账 ===== -->
+    <div class="subpage" id="sub-ledger">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">分户账</div><div class="spacer"></div></div>
+      <div class="seg"><div class="s">应收账款</div><div class="s">应付账款</div><div class="s active">员工报销</div></div>
+      <div class="card" style="padding:8px 14px;margin-bottom:12px">
+        <div class="row-kv"><span>账户</span><span class="v">其他应收款 — 张伟</span></div>
+        <div class="row-kv"><span>期初余额</span><span class="v">¥0.00</span></div>
+        <div class="row-kv"><span>本期借方（报销）</span><span class="v">¥1,860.00</span></div>
+        <div class="row-kv"><span>本期贷方（还款）</span><span class="v g">¥1,860.00</span></div>
+        <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:10px;display:flex;justify-content:space-between;font-size:14px;font-weight:700"><span>期末余额</span><span class="v cyan">¥0.00</span></div>
+      </div>
+      <div class="section-title">明细账</div>
+      <div class="ledger-table">
+        <div class="lt-head"><span class="lt-date">日期</span><span class="lt-no">凭证号</span><span class="lt-desc">摘要</span><span class="lt-dr">借方</span><span class="lt-cr">贷方</span><span class="lt-bal">余额</span></div>
+        <div class="lt-row"><span class="lt-date">12-04</span><span class="lt-no">#030</span><span class="lt-desc">张伟报销差旅费</span><span class="lt-dr">1,860</span><span class="lt-cr">—</span><span class="lt-bal">1,860</span></div>
+        <div class="lt-row"><span class="lt-date">12-05</span><span class="lt-no">#033</span><span class="lt-desc">银行转账还款</span><span class="lt-dr">—</span><span class="lt-cr">1,860</span><span class="lt-bal">0</span></div>
+      </div>
+    </div>
+
+    <!-- ===== 二级页：员工费用汇总 ===== -->
+    <div class="subpage" id="sub-emp-expense">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">员工费用汇总</div><div class="spacer"></div><span class="tag info">12 月</span></div>
+      <div class="big-num"><div class="l">本月员工费用合计</div><div class="n"><b>¥8,400</b></div><div class="d" style="color:var(--cyan)">4 名员工 · 差旅 / 办公 / 招待</div></div>
+      <div class="section-title">按员工排行</div>
+      <div class="card" style="overflow:hidden">
+        <div class="emp-bar"><span class="e-name">张伟</span><div class="e-track"><div class="e-fill" style="width:100%"></div></div><span class="e-amt">¥3,720</span></div>
+        <div class="emp-bar"><span class="e-name">王芳</span><div class="e-track"><div class="e-fill" style="width:58%"></div></div><span class="e-amt">¥2,150</span></div>
+        <div class="emp-bar"><span class="e-name">李强</span><div class="e-track"><div class="e-fill" style="width:40%"></div></div><span class="e-amt">¥1,480</span></div>
+        <div class="emp-bar"><span class="e-name">赵敏</span><div class="e-track"><div class="e-fill" style="width:28%"></div></div><span class="e-amt">¥1,050</span></div>
+      </div>
+      <div class="section-title">张伟 · 费用明细</div>
+      <div class="flow-item"><div class="f-ic" style="background:var(--info-bg);color:var(--info)">差</div><div class="f-body"><div class="f-t">差旅费报销</div><div class="f-s">12-04 · 高铁 + 住宿</div></div><div class="f-amt out">¥1,860</div></div>
+      <div class="flow-item"><div class="f-ic" style="background:var(--surface-2);color:var(--text-2)">办</div><div class="f-body"><div class="f-t">办公设备采购</div><div class="f-s">12-04 · 经办</div></div><div class="f-amt out">¥1,860</div></div>
+    </div>
+
+    <!-- ===== 二级页：发票管理 ===== -->
+    <div class="subpage" id="sub-invoice">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">发票管理</div><div class="spacer"></div><span class="tag info" style="cursor:pointer">+ 开票</span></div>
+      <div class="seg"><div class="s active">进项</div><div class="s">销项</div></div>
+      <div class="stat-strip" style="margin-bottom:14px">
+        <div class="st"><div class="n" style="color:var(--warning)">3</div><div class="l">待勾选</div></div>
+        <div class="st"><div class="n">17</div><div class="l">已勾选</div></div>
+        <div class="st"><div class="n" style="color:var(--danger)">1</div><div class="l">待转出</div></div>
+      </div>
+      <div class="inv"><div class="i-top"><span class="tag info">数电专票</span><span class="i-name" style="flex:1">办公电脑采购</span><span class="tag high">可抵扣</span></div><div class="i-no">24311200000012345678 · 税额 13%</div><div class="i-mid"><span>勾选认证</span><span class="i-amt">¥1,300.00</span></div></div>
+      <div class="inv"><div class="i-top"><span class="tag info">数电专票</span><span class="i-name" style="flex:1">设计软件订阅</span><span class="tag high">可抵扣</span></div><div class="i-no">24311200000012349901 · 税额 6%</div><div class="i-mid"><span>勾选认证</span><span class="i-amt">¥360.00</span></div></div>
+      <div class="inv"><div class="i-top"><span class="tag mute">普通发票</span><span class="i-name" style="flex:1">员工聚餐（福利）</span><span class="tag danger">不得抵扣</span></div><div class="i-no">24311200000012350022 · 集体福利</div><div class="i-mid"><span>待转出</span><span class="i-amt">¥0.00</span></div></div>
+    </div>
+
+    <!-- ===== 二级页：月末结账 ===== -->
+    <div class="subpage" id="sub-close">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">月末结账</div><div class="spacer"></div><span class="tag info">12 月</span></div>
+      <div class="section-title">自动计提 · 结账清单</div>
+      <div class="card" style="overflow:hidden">
+        <div class="close-item"><div class="ck done">✓</div><div><div class="ci-t">计提固定资产折旧 <span class="tag info" style="margin-left:6px">自动</span></div><div class="ci-s">直线法 · 年限 5 年 · 残值 5% · ¥1,200.00</div></div></div>
+        <div class="close-item"><div class="ck done">✓</div><div><div class="ci-t">计提无形资产摊销 <span class="tag info" style="margin-left:6px">自动</span></div><div class="ci-s">直线法 · 年限 10 年 · ¥800.00</div></div></div>
+        <div class="close-item"><div class="ck done">✓</div><div><div class="ci-t">计提工资及社保 <span class="tag info" style="margin-left:6px">自动</span></div><div class="ci-s">从工资模块取数 · ¥58,000.00</div></div></div>
+        <div class="close-item"><div class="ck done">✓</div><div><div class="ci-t">银行对账（余额调节表）</div><div class="ci-s">账面与银行一致</div></div></div>
+        <div class="close-item"><div class="ck done">✓</div><div><div class="ci-t">损益结转 <span class="tag info" style="margin-left:6px">自动</span></div><div class="ci-s">收入 / 成本 / 费用 → 本年利润</div></div></div>
+      </div>
+      <div class="btn btn-ghost" style="margin-top:10px">计提规则设置</div>
+      <div class="btn btn-primary" style="margin-top:10px">完成月结</div>
+      <div class="btn btn-ghost" style="margin-top:10px">导出月结凭证</div>
+    </div>
+
+    <!-- ===== 二级页：年度事项 ===== -->
+    <div class="subpage" id="sub-annual">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">年度事项</div><div class="spacer"></div></div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--warning-bg);color:var(--warning)">汇</div><div class="tr-body"><div class="tr-t">企业所得税汇算清缴</div><div class="tr-s">次年 1 月 1 日 – 5 月 31 日</div></div><span class="tag low">待办</span></div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--warning-bg);color:var(--warning)">年</div><div class="tr-body"><div class="tr-t">工商年报公示</div><div class="tr-s">次年 1 月 1 日 – 6 月 30 日</div></div><span class="tag low">待办</span></div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--info-bg);color:var(--info)">盘</div><div class="tr-body"><div class="tr-t">年终盘点</div><div class="tr-s">现金 · 存货 · 固定资产账实核对</div></div><span class="tag mute">12 月底</span></div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--info-bg);color:var(--info)">档</div><div class="tr-body"><div class="tr-t">会计档案归档</div><div class="tr-s">凭证 · 账簿 · 报表按年限封存</div></div><span class="tag mute">结账后</span></div>
+      <div class="tax-row"><div class="tr-ic" style="background:var(--surface-2);color:var(--text-2)">预</div><div class="tr-body"><div class="tr-t">下年建账与预算</div><div class="tr-s">年初建账 · 年度预算</div></div><span class="tag mute">1 月</span></div>
+    </div>
+
+    <!-- ===== 二级页：往来款 ===== -->
+    <div class="subpage" id="sub-receivable">
+      <div class="navbar"><div class="back" onclick="closeSub()"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div class="t">往来款</div><div class="spacer"></div><span class="tag info">12 月</span></div>
+      <div class="seg"><div class="s active">应收账款</div><div class="s">应付账款</div><div class="s">其他往来</div></div>
+      <div class="big-num"><div class="l">应收合计</div><div class="n"><b>¥24,000</b></div><div class="d" style="color:var(--danger)">1 笔逾期 · ¥2,000</div></div>
+      <div class="section-title">账龄分布</div>
+      <div class="card" style="overflow:hidden">
+        <div class="emp-bar"><span class="e-name" style="width:64px">30天内</span><div class="e-track"><div class="e-fill" style="width:75%;background:var(--success)"></div></div><span class="e-amt">¥18,000</span></div>
+        <div class="emp-bar"><span class="e-name" style="width:64px">31-60天</span><div class="e-track"><div class="e-fill" style="width:17%;background:var(--warning)"></div></div><span class="e-amt">¥4,000</span></div>
+        <div class="emp-bar"><span class="e-name" style="width:64px">61-90天</span><div class="e-track"><div class="e-fill" style="width:0%"></div></div><span class="e-amt">¥0</span></div>
+        <div class="emp-bar"><span class="e-name" style="width:64px">90天以上</span><div class="e-track"><div class="e-fill" style="width:8%;background:var(--danger)"></div></div><span class="e-amt">¥2,000</span></div>
+      </div>
+      <div class="section-title">催收提醒</div>
+      <div class="tax-row" style="border-left:3px solid var(--danger)"><div class="tr-ic" style="background:var(--danger-bg);color:var(--danger)">催</div><div class="tr-body"><div class="tr-t">甲客户 · 逾期 45 天</div><div class="tr-s">¥2,000 · 建议立即催收</div></div><span class="r-arrow">›</span></div>
+      <div class="tax-row" style="border-left:3px solid var(--warning)"><div class="tr-ic" style="background:var(--warning-bg);color:var(--warning)">提</div><div class="tr-body"><div class="tr-t">乙客户 · 还剩 5 天到期</div><div class="tr-s">¥4,000 · 提前提醒</div></div><span class="r-arrow">›</span></div>
+    </div>
+
+  </div>
+
+  <div class="tabbar">
+    <div class="tab active" data-tab="0" onclick="goTab(0)"><svg class="icon" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>首页</div>
+    <div class="tab" data-tab="1" onclick="goTab(1)"><svg class="icon" viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-8 8H5l-2 2V12a8 8 0 018-8z"/></svg>记账</div>
+    <div class="tab" data-tab="2" onclick="goTab(2)"><svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>流水</div>
+    <div class="tab" data-tab="3" onclick="goTab(3)"><svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg>报表</div>
+    <div class="tab" data-tab="4" onclick="goTab(4)"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>税务</div>
+    <div class="tab" data-tab="5" onclick="goTab(5)"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>我的</div>
+  </div>
+</div>
+
+<script>
+const pages = ['page-home','page-book','page-flow','page-report','page-tax','page-mine'];
+const tabs = document.querySelectorAll('.tab');
+let curSub = null;
+
+function goTab(i){
+  pages.forEach((p,idx)=>{ document.getElementById(p).classList.toggle('on', idx===i); });
+  tabs.forEach((t,idx)=>{ t.classList.toggle('active', idx===i); });
+  closeSub();
+}
+function openSub(id){ closeSub(); curSub = id; document.getElementById(id).classList.add('on'); document.getElementById(id).scrollTop = 0; }
+function closeSub(){ if(curSub){ document.getElementById(curSub).classList.remove('on'); curSub = null; } }
+
+// 对话
+function confirmVoucher(){
+  document.getElementById('confirm-card').innerHTML = '<div class="cc-head"><span class="tag high">已确认</span><span class="c-t">办公设备采购 ¥2,860</span></div><div class="cc-body" style="color:var(--success)">✓ 已按「固定资产 — 办公设备」入账，凭证 #202612-030 已生成。</div>';
+}
+function scrollChat(){ const s = document.getElementById('chat-scroll'); s.scrollTop = s.scrollHeight; }
+function userBubble(t){ return '<div class="msg-row user"><div class="msg-col"><div class="bubble user">'+t+'</div></div></div>'; }
+function agentBlock(h){ return '<div class="msg-row agent"><div class="agent-avatar">云</div><div class="msg-col">'+h+'</div></div>'; }
+function send(){ const i=document.getElementById('chat-input'); const q=i.value.trim(); if(!q)return; i.value=''; document.getElementById('chat-scroll').insertAdjacentHTML('beforeend',userBubble(q)); respond(q); }
+function ask(q){ document.getElementById('chat-scroll').insertAdjacentHTML('beforeend',userBubble(q)); respond(q); }
+function respond(q){
+  const s=document.getElementById('chat-scroll'); let h='';
+  if(/赚|利润|经营|收入|盈亏/.test(q)) h=agentBlock('<div class="bubble agent">本月净利润 <b style="color:var(--cyan)">¥34,240</b>，毛利率 39.6%。完整收支趋势在首页看板。</div>');
+  else if(/税/.test(q)) h=agentBlock('<div class="bubble agent">本期应缴税费合计 <b style="color:var(--warning)">¥8,150</b>（增值税 ¥8,520 + 附加税 ¥630），增值税 10 月 22 日截止。</div>');
+  else if(/风险|预警|异常/.test(q)) h=agentBlock('<div class="bubble agent">当前 1 项严重、2 项警告、3 项提示。最需关注「员工聚餐」发票需作进项转出。</div>');
+  else h=agentBlock('<div class="bubble agent">本月账务运行正常，32 笔已自动入账。可问我：这个月赚多少、要交多少税、有什么风险。</div>');
+  s.insertAdjacentHTML('beforeend',h); setTimeout(scrollChat,30);
+}
+
+// 流水数据（两月）
+const flowData = {
+  '2026-12': {
+    in:'¥86,420', out:'¥52,180', net:'¥34,240',
+    list:[
+      {d:'12-05', items:[
+        {ic:'收',color:'var(--success-bg)',ic2:'var(--success)',t:'收到客户设计服务款',s:'甲方科技 · 销售收入',amt:'+12,000',cls:'in'},
+        {ic:'采',color:'var(--info-bg)',ic2:'var(--info)',t:'采购办公设备',s:'XX 数码城 · 固定资产',amt:'-2,860',cls:'out'}
+      ]},
+      {d:'12-04', items:[
+        {ic:'租',color:'var(--surface-2)',ic2:'var(--text-2)',t:'支付办公场地租金',s:'管理费用',amt:'-8,000',cls:'out'}
+      ]},
+      {d:'12-03', items:[
+        {ic:'收',color:'var(--success-bg)',ic2:'var(--success)',t:'收到项目预付款',s:'乙科技 · 预收账款',amt:'+15,000',cls:'in'}
+      ]},
+      {d:'12-02', items:[
+        {ic:'薪',color:'var(--warning-bg)',ic2:'var(--warning)',t:'发放员工工资',s:'工资薪金 · 6 人',amt:'-46,320',cls:'out'}
+      ]},
+      {d:'12-01', items:[
+        {ic:'费',color:'var(--surface-2)',ic2:'var(--text-2)',t:'支付设计软件订阅',s:'办公费用',amt:'-1,200',cls:'out'}
+      ]}
+    ]
+  },
+  '2026-11': {
+    in:'¥72,150', out:'¥49,860', net:'¥22,290',
+    list:[
+      {d:'11-30', items:[{ic:'收',color:'var(--success-bg)',ic2:'var(--success)',t:'收到设计服务款',s:'丙贸易 · 销售收入',amt:'+18,000',cls:'in'}]},
+      {d:'11-28', items:[{ic:'租',color:'var(--surface-2)',ic2:'var(--text-2)',t:'支付办公租金',s:'管理费用',amt:'-8,000',cls:'out'}]},
+      {d:'11-25', items:[{ic:'收',color:'var(--success-bg)',ic2:'var(--success)',t:'收到尾款',s:'丁企业 · 销售收入',amt:'+9,600',cls:'in'}]},
+      {d:'11-20', items:[{ic:'薪',color:'var(--warning-bg)',ic2:'var(--warning)',t:'发放员工工资',s:'工资薪金',amt:'-46,320',cls:'out'}]}
+    ]
+  }
+};
+let curMonth = '2026-12';
+function renderFlow(){
+  const d = flowData[curMonth];
+  document.getElementById('month-label').textContent = curMonth.replace('-',' 年 ') + ' 月';
+  document.getElementById('sum-in').textContent = d.in;
+  document.getElementById('sum-out').textContent = d.out;
+  document.getElementById('sum-net').textContent = d.net;
+  let html='';
+  d.list.forEach(g=>{
+    html += '<div class="flow-date">'+g.d+'</div>';
+    g.items.forEach(it=>{
+      html += '<div class="flow-item"><div class="f-ic" style="background:'+it.color+';color:'+it.ic2+'">'+it.ic+'</div><div class="f-body"><div class="f-t">'+it.t+'</div><div class="f-s">'+it.s+'</div></div><div class="f-amt '+it.cls+'">'+it.amt+'</div></div>';
+    });
+  });
+  document.getElementById('flow-list').innerHTML = html;
+}
+function shiftMonth(dir){
+  const keys = Object.keys(flowData);
+  let i = keys.indexOf(curMonth) + dir;
+  if(i<0 || i>=keys.length) return;
+  curMonth = keys[i];
+  renderFlow();
+}
+renderFlow();
+</script>
+</body>
+</html>

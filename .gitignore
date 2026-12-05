@@ -1,0 +1,13 @@
+# 上传目录（只读）
+.uploads/
+
+# 工具临时目录
+.screenshots/
+.trae-html-share-packages/
+
+# 系统/编辑器
+.DS_Store
+*.log
+__pycache__/
+*.pyc
+node_modules/
