@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     # 开发/测试默认 SQLite；生产可切换 PostgreSQL，如：
     # postgresql+asyncpg://user:pass@localhost/cloud_accounting
     database_url: str = "sqlite+aiosqlite:///./cloud_accounting.db"
-    secret_key: str = "dev-secret-change-me"
+    secret_key: str = "dev-secret-key-change-me-in-production-please-32bytes-min"
 
     # LLM 可插拔：mock（规则引擎兜底）/ openai（通用兼容接口）
     llm_provider: str = "mock"

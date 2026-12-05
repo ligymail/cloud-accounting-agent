@@ -1,9 +1,12 @@
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 async function request(path, options = {}) {
+  const token = localStorage.getItem('token')
+  const headers = { 'Content-Type': 'application/json' }
+  if (token) headers['Authorization'] = `Bearer ${token}`
   const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...options,
+    headers: { ...headers, ...(options.headers || {}) },
   })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
@@ -13,6 +16,9 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  // 认证
+  register: (data) => request('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  login: (data) => request('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   // 初始化演示企业
   bootstrap: () => request('/bootstrap', { method: 'POST' }),
   // 租户

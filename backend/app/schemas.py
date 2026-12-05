@@ -211,6 +211,28 @@ class AgentChatOut(BaseModel):
     messages: list[dict[str, Any]]
 
 
+# ---------- 认证 ----------
+class RegisterIn(BaseModel):
+    company_name: str
+    username: str = Field(min_length=3, max_length=50)
+    password: str = Field(min_length=6, max_length=100)
+    name: str | None = None
+    phone: str | None = None
+    tax_type: str = "small"
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class AuthOut(BaseModel):
+    token: str
+    tenant_id: str
+    user_id: str
+    name: str
+
+
 # ---------- 报表 ----------
 class DashboardOut(BaseModel):
     period: str

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import agent, business, documents, report, tenants, vouchers
+from .api import agent, auth, business, documents, report, tenants, vouchers
 from .database import init_db
 
 
@@ -24,6 +24,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(tenants.router)
 app.include_router(vouchers.router)
 app.include_router(documents.router)

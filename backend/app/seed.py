@@ -48,10 +48,17 @@ async def seed(db: AsyncSession, tenant_name: str = "云账示例企业") -> str
     await db.flush()
 
     db.add(User(tenant_id=tenant.id, name="李总", role="owner"))
+    await seed_accounts(db, tenant.id)
+    await db.commit()
+    return tenant.id
+
+
+async def seed_accounts(db: AsyncSession, tenant_id: str) -> None:
+    """仅创建标准科目（供注册流程复用）。"""
     for code, name, cat, direction in STANDARD_ACCOUNTS:
         db.add(
             Account(
-                tenant_id=tenant.id,
+                tenant_id=tenant_id,
                 code=code,
                 name=name,
                 category=cat,
@@ -59,8 +66,6 @@ async def seed(db: AsyncSession, tenant_name: str = "云账示例企业") -> str
                 is_system=True,
             )
         )
-    await db.commit()
-    return tenant.id
 
 
 async def seed_demo(db: AsyncSession, tenant_name: str = "云账示例企业") -> str:

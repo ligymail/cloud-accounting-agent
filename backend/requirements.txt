@@ -6,5 +6,6 @@ aiosqlite>=0.20
 pydantic>=2.7
 pydantic-settings>=2.3
 httpx>=0.27
+pyjwt>=2.8
 # OCR（可插拔，真实识别时启用；已实测通过 Python 3.14）
 # rapidocr-onnxruntime>=1.2

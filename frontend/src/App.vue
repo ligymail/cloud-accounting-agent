@@ -1,12 +1,12 @@
 <script setup>
-import { onMounted, provide, ref } from 'vue'
-import { api } from './api'
+import { provide, ref } from 'vue'
 import Home from './views/Home.vue'
 import Bookkeeping from './views/Bookkeeping.vue'
 import Flow from './views/Flow.vue'
 import Report from './views/Report.vue'
 import Tax from './views/Tax.vue'
 import Mine from './views/Mine.vue'
+import Login from './views/Login.vue'
 
 const tabs = [
   { key: 'home', label: '首页', ico: '🏠', comp: Home },
@@ -19,44 +19,49 @@ const tabs = [
 
 const current = ref('home')
 const tenantId = ref(localStorage.getItem('tenant_id') || '')
-const ready = ref(false)
+const authed = ref(!!(localStorage.getItem('token') || localStorage.getItem('tenant_id')))
 
 provide('tenantId', tenantId)
+provide('logout', logout)
 
-onMounted(async () => {
-  if (!tenantId.value) {
-    try {
-      const r = await api.bootstrap()
-      tenantId.value = r.tenant_id
-      localStorage.setItem('tenant_id', r.tenant_id)
-    } catch (e) {
-      console.error('初始化失败', e)
-    }
-  }
-  ready.value = true
-})
+function onAuthed() {
+  tenantId.value = localStorage.getItem('tenant_id') || ''
+  authed.value = true
+  current.value = 'home'
+}
+
+function logout() {
+  localStorage.removeItem('token')
+  localStorage.removeItem('tenant_id')
+  localStorage.removeItem('user_name')
+  tenantId.value = ''
+  authed.value = false
+  current.value = 'home'
+}
 
 const currentComp = () => tabs.find((t) => t.key === current.value)?.comp
 </script>
 
 <template>
   <div class="app">
-    <div class="content" v-if="ready">
-      <component :is="currentComp()" />
-    </div>
-    <div class="content empty" v-else>初始化中…</div>
+    <Login v-if="!authed" @authed="onAuthed" />
 
-    <div class="tabbar">
-      <button
-        v-for="t in tabs"
-        :key="t.key"
-        class="tab"
-        :class="{ active: current === t.key }"
-        @click="current = t.key"
-      >
-        <span class="ico">{{ t.ico }}</span>
-        <span>{{ t.label }}</span>
-      </button>
-    </div>
+    <template v-else>
+      <div class="content">
+        <component :is="currentComp()" />
+      </div>
+      <div class="tabbar">
+        <button
+          v-for="t in tabs"
+          :key="t.key"
+          class="tab"
+          :class="{ active: current === t.key }"
+          @click="current = t.key"
+        >
+          <span class="ico">{{ t.ico }}</span>
+          <span>{{ t.label }}</span>
+        </button>
+      </div>
+    </template>
   </div>
 </template>

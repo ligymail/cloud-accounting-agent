@@ -28,6 +28,8 @@ class User(Base, UUIDPkMixin, TimestampMixin):
     tenant_id: Mapped[str] = mapped_column(
         ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
     )
+    username: Mapped[str | None] = mapped_column(String(50), unique=True)  # 登录账号
+    password_hash: Mapped[str | None] = mapped_column(String(200))
     name: Mapped[str] = mapped_column(String(50), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(20))
     role: Mapped[str] = mapped_column(String(20), default="owner")  # owner/accountant/employee

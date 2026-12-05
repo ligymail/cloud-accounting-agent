@@ -1,5 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { inject, ref } from 'vue'
+
+const logout = inject('logout')
 
 const menus = [
   { label: '分户账', sub: '科目 · 往来单位明细账', ico: '📒' },
@@ -39,5 +41,7 @@ function click(m) {
     </div>
 
     <div v-if="tip" class="card" style="text-align: center; color: var(--cyan)">{{ tip }}</div>
+
+    <button class="btn btn-ghost" style="margin-top: 16px" @click="logout">退出登录</button>
   </div>
 </template>
