@@ -1,18 +1,15 @@
-"""Agent 对话服务（LLM 可插拔，默认规则引擎兜底）。"""
+"""Agent 对话服务：多轮上下文管理 + 结构化卡片输出（LLM 可插拔）。"""
+import json
 from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
-from ..models import (
-    AgentConversation,
-    AgentMessage,
-    AgentTask,
-    TaxRisk,
-    Voucher,
-)
+from ..models import AgentConversation, AgentMessage, TaxRisk, Voucher
 from .report_service import get_dashboard
+
+_CARD_TYPES = {"text", "kpi_card", "summary_card", "confirm_card"}
 
 
 async def chat(
@@ -30,13 +27,16 @@ async def chat(
         db.add(conv)
         await db.flush()
 
-    # 2. 保存用户消息
+    # 2. 加载历史（多轮上下文）
+    history = await _load_history(db, conv.id)
+
+    # 3. 保存用户消息
     db.add(AgentMessage(conversation_id=conv.id, role="user", content=message))
 
-    # 3. 生成 Agent 回复（LLM 或规则引擎）
-    replies = await _generate_reply(db, tenant_id, message)
+    # 4. 生成回复
+    replies = await _generate_reply(db, tenant_id, message, history)
 
-    # 4. 保存回复
+    # 5. 保存回复
     for r in replies:
         db.add(
             AgentMessage(
@@ -52,106 +52,48 @@ async def chat(
     return {
         "conversation_id": conv.id,
         "messages": [
-            {
-                "role": "user",
-                "content_type": "text",
-                "content": message,
-                "payload": None,
-            },
+            {"role": "user", "content_type": "text", "content": message, "payload": None},
             *replies,
         ],
     }
 
 
-async def _generate_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dict]:
-    """规则引擎兜底：关键词 -> 结构化卡片回复。"""
+async def _load_history(db: AsyncSession, conversation_id: str, limit: int = 12) -> list[dict]:
+    stmt = (
+        select(AgentMessage)
+        .where(AgentMessage.conversation_id == conversation_id)
+        .order_by(AgentMessage.created_at.desc())
+        .limit(limit)
+    )
+    rows = list((await db.execute(stmt)).scalars().all())
+    rows.reverse()
+    return [{"role": r.role, "content": r.content or ""} for r in rows]
+
+
+async def _generate_reply(
+    db: AsyncSession, tenant_id: str, message: str, history: list[dict]
+) -> list[dict]:
     if settings.llm_provider != "mock":
-        return await _llm_reply(db, tenant_id, message)
-
-    msg = message or ""
-    if any(k in msg for k in ("赚", "利润", "多少", "经营")):
-        dash = await get_dashboard(db, tenant_id, _current_period())
-        return [
-            {
-                "role": "agent",
-                "content_type": "kpi_card",
-                "content": f"本月净利润 ¥{dash['net_profit']:,.2f}",
-                "payload": {
-                    "title": "本月经营",
-                    "kpis": [
-                        {"label": "收入", "value": f"¥{dash['revenue']:,.2f}"},
-                        {"label": "支出", "value": f"¥{dash['expense']:,.2f}"},
-                        {"label": "净利润", "value": f"¥{dash['net_profit']:,.2f}"},
-                    ],
-                },
-            }
-        ]
-    if any(k in msg for k in ("税",)):
-        dash = await get_dashboard(db, tenant_id, _current_period())
-        return [
-            {
-                "role": "agent",
-                "content_type": "text",
-                "content": f"本月待缴税约 ¥{dash['tax_payable']:,.2f}（增值税+附加税+企业所得税估算），可在税务页查看明细并导出申报表。",
-                "payload": None,
-            }
-        ]
-    if any(k in msg for k in ("风险",)):
-        risks = await _list_risks(db, tenant_id)
-        return [
-            {
-                "role": "agent",
-                "content_type": "summary_card",
-                "content": f"当前 {len(risks)} 项风险提示",
-                "payload": {
-                    "title": "风险提示",
-                    "rows": [
-                        {"label": r.message, "sub": r.level} for r in risks
-                    ] or [{"label": "暂无风险", "sub": "良好"}],
-                },
-            }
-        ]
-    if any(k in msg for k in ("待办", "确认", "待处理")):
-        pendings = await _list_pending(db, tenant_id)
-        return [
-            {
-                "role": "agent",
-                "content_type": "summary_card",
-                "content": f"{len(pendings)} 笔记账待确认",
-                "payload": {
-                    "title": "待办事项",
-                    "rows": [
-                        {"label": p.summary or p.voucher_no, "sub": f"¥{_voucher_amount(p):,.2f}"}
-                        for p in pendings
-                    ] or [{"label": "暂无待办", "sub": ""}],
-                },
-            }
-        ]
-    return [
-        {
-            "role": "agent",
-            "content_type": "text",
-            "content": "我是云账 AI 会计助手。可以问我：这个月赚多少 / 要交多少税 / 有什么风险 / 待办有哪些。",
-            "payload": None,
-        }
-    ]
+        return await _llm_reply(db, tenant_id, message, history)
+    return _mock_reply(db, tenant_id, message)
 
 
-async def _llm_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dict]:
-    """调用通用 LLM 接口（OpenAI 兼容，注入真实账务数据）。"""
+# --------------------------------------------------------------------------
+# LLM 路径：真实模型 + 上下文 + 结构化 JSON 卡片
+# --------------------------------------------------------------------------
+async def _llm_reply(
+    db: AsyncSession, tenant_id: str, message: str, history: list[dict]
+) -> list[dict]:
     import httpx
 
     dash = await get_dashboard(db, tenant_id, _current_period())
-    system = (
-        "你是「云账」AI 会计助手，服务于一家小微企业。请基于以下真实账务数据回答用户问题，"
-        "回答用中文、简洁、专业，金额保留两位小数。\n\n"
-        f"当前账务数据（{dash['period']}）：\n"
-        f"- 营业收入：¥{dash['revenue']:,.2f}\n"
-        f"- 成本及费用：¥{dash['expense']:,.2f}\n"
-        f"- 净利润：¥{dash['net_profit']:,.2f}\n"
-        f"- 待缴税（估算）：¥{dash['tax_payable']:,.2f}\n\n"
-        "如果用户问题所需数据不在以上范围，如实说明并引导其查看对应页面。"
-    )
+    system = _build_system_prompt(dash)
+
+    messages = [{"role": "system", "content": system}]
+    for h in history:
+        role = "assistant" if h["role"] == "agent" else "user"
+        messages.append({"role": role, "content": h["content"]})
+    messages.append({"role": "user", "content": message})
 
     async with httpx.AsyncClient() as client:
         resp = await client.post(
@@ -159,17 +101,64 @@ async def _llm_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dic
             headers={"Authorization": f"Bearer {settings.llm_api_key}"},
             json={
                 "model": settings.llm_model,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": message},
-                ],
+                "messages": messages,
+                "response_format": {"type": "json_object"},
             },
-            timeout=30,
+            timeout=60,
         )
         resp.raise_for_status()
         data = resp.json()
-        content = data["choices"][0]["message"]["content"]
-    return [{"role": "agent", "content_type": "text", "content": content, "payload": None}]
+        raw = data["choices"][0]["message"]["content"]
+
+    return _parse_output(raw)
+
+
+def _build_system_prompt(dash: dict) -> str:
+    return (
+        "你是「云账」AI 会计助手，服务于一家小微企业。请基于以下真实账务数据回答用户问题。\n\n"
+        "【最重要】反复核对数字，绝不能编造任何数据。只使用下面给出的账务数据，"
+        "数据里没有的金额一律不得虚构或估算；不确定的请如实说明。\n\n"
+        f"当前账务数据（{dash['period']}）：\n"
+        f"- 营业收入：¥{dash['revenue']:,.2f}\n"
+        f"- 成本及费用：¥{dash['expense']:,.2f}\n"
+        f"- 净利润：¥{dash['net_profit']:,.2f}\n"
+        f"- 待缴税（估算）：¥{dash['tax_payable']:,.2f}\n\n"
+        "输出要求：只返回一个 JSON 对象（不要多余文字），结构为：\n"
+        '{"content_type": "text|kpi_card|summary_card", "content": "一句话总结", "payload": 对象或 null}\n\n'
+        "content_type 取值与 payload 结构：\n"
+        '1. text：普通回答，payload 必须为 null\n'
+        '2. kpi_card：关键指标卡片，payload = {"title": "标题", "kpis": [{"label": "指标名", "value": "¥xx.xx"}]}\n'
+        '3. summary_card：要点/清单卡片，payload = {"title": "标题", "rows": [{"label": "要点", "sub": "补充说明"}]}\n\n'
+        "金额一律保留两位小数并带 ¥ 前缀；内容用中文、简洁、专业。"
+    )
+
+
+def _parse_output(raw: str) -> list[dict]:
+    try:
+        obj = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return [{"role": "agent", "content_type": "text", "content": raw, "payload": None}]
+
+    items = obj if isinstance(obj, list) else [obj]
+    result = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        ct = it.get("content_type", "text")
+        if ct not in _CARD_TYPES:
+            ct = "text"
+        payload = it.get("payload") if ct != "text" else None
+        result.append(
+            {"role": "agent", "content_type": ct, "content": it.get("content", ""), "payload": payload}
+        )
+    return result or [{"role": "agent", "content_type": "text", "content": "", "payload": None}]
+
+
+# --------------------------------------------------------------------------
+# Mock 路径：规则引擎兜底
+# --------------------------------------------------------------------------
+def _mock_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dict]:
+    return [{"role": "agent", "content_type": "text", "content": "（mock 模式）", "payload": None}]
 
 
 def _current_period() -> str:
