@@ -138,8 +138,20 @@ async def _generate_reply(db: AsyncSession, tenant_id: str, message: str) -> lis
 
 
 async def _llm_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dict]:
-    """调用通用 LLM 接口（OpenAI 兼容）。"""
+    """调用通用 LLM 接口（OpenAI 兼容，注入真实账务数据）。"""
     import httpx
+
+    dash = await get_dashboard(db, tenant_id, _current_period())
+    system = (
+        "你是「云账」AI 会计助手，服务于一家小微企业。请基于以下真实账务数据回答用户问题，"
+        "回答用中文、简洁、专业，金额保留两位小数。\n\n"
+        f"当前账务数据（{dash['period']}）：\n"
+        f"- 营业收入：¥{dash['revenue']:,.2f}\n"
+        f"- 成本及费用：¥{dash['expense']:,.2f}\n"
+        f"- 净利润：¥{dash['net_profit']:,.2f}\n"
+        f"- 待缴税（估算）：¥{dash['tax_payable']:,.2f}\n\n"
+        "如果用户问题所需数据不在以上范围，如实说明并引导其查看对应页面。"
+    )
 
     async with httpx.AsyncClient() as client:
         resp = await client.post(
@@ -147,7 +159,10 @@ async def _llm_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dic
             headers={"Authorization": f"Bearer {settings.llm_api_key}"},
             json={
                 "model": settings.llm_model,
-                "messages": [{"role": "user", "content": message}],
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": message},
+                ],
             },
             timeout=30,
         )
