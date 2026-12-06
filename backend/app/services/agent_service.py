@@ -117,7 +117,9 @@ def _build_system_prompt(dash: dict) -> str:
     return (
         "你是「云账」AI 会计助手，服务于一家小微企业。请基于以下真实账务数据回答用户问题。\n\n"
         "【最重要】反复核对数字，绝不能编造任何数据。只使用下面给出的账务数据，"
-        "数据里没有的金额一律不得虚构或估算；不确定的请如实说明。\n\n"
+        "数据里没有的金额一律不得虚构或估算；不确定的请如实说明。\n"
+        "【回答边界】不要主动报告当前财务状况，仅在用户明确询问时才作答；"
+        "若用户询问的数据缺失或为空，应提示用户补充对应信息，而不是给出虚构结论。\n\n"
         f"当前账务数据（{dash['period']}）：\n"
         f"- 营业收入：¥{dash['revenue']:,.2f}\n"
         f"- 成本及费用：¥{dash['expense']:,.2f}\n"
@@ -157,24 +159,91 @@ def _parse_output(raw: str) -> list[dict]:
 # --------------------------------------------------------------------------
 # Mock 路径：规则引擎兜底
 # --------------------------------------------------------------------------
+def _text(content: str) -> dict:
+    return {"role": "agent", "content_type": "text", "content": content, "payload": None}
+
+
 async def _mock_reply(db: AsyncSession, tenant_id: str, message: str) -> list[dict]:
+    """规则引擎兜底：按意图应答；缺失数据时提示用户补充，而非主动报告或编造。"""
     dash = await get_dashboard(db, tenant_id, _current_period())
-    if any(k in message for k in ("赚", "利润", "多少", "经营", "收入")):
-        return [
-            {
-                "role": "agent",
-                "content_type": "kpi_card",
-                "content": "本月经营情况",
-                "payload": {
-                    "title": "经营概览",
-                    "kpis": [
-                        {"label": "净利润", "value": f"¥{dash['net_profit']:,.2f}"},
-                        {"label": "营业收入", "value": f"¥{dash['revenue']:,.2f}"},
-                    ],
-                },
-            }
-        ]
-    return [{"role": "agent", "content_type": "text", "content": "（mock 模式）", "payload": None}]
+    has_data = (dash["revenue"] or 0) > 0 or (dash["expense"] or 0) > 0
+
+    # 税务（需先于「多少」判断，避免「要交多少税」被误判为经营查询）
+    if any(k in message for k in ("税",)):
+        return [await _tax_reply(db, tenant_id)]
+
+    # 风险
+    if any(k in message for k in ("风险", "预警", "异常")):
+        risks = await _list_risks(db, tenant_id)
+        if not risks:
+            return [_text("当前暂无税务风险提示。")]
+        return [{
+            "role": "agent", "content_type": "summary_card", "content": "风险提示",
+            "payload": {"title": "风险列表", "rows": [
+                {"label": r.message, "sub": r.type} for r in risks
+            ]},
+        }]
+
+    # 待办
+    if any(k in message for k in ("待办", "待确认")):
+        pending = await _list_pending(db, tenant_id)
+        if not pending:
+            return [_text("当前暂无待办事项。")]
+        return [{
+            "role": "agent", "content_type": "summary_card", "content": "待办事项",
+            "payload": {"title": "待办", "rows": [
+                {"label": v.summary or v.voucher_no, "sub": v.status} for v in pending
+            ]},
+        }]
+
+    # 经营 / 利润
+    if any(k in message for k in ("赚", "利润", "经营", "收入", "盈亏", "多少")):
+        if not has_data:
+            return [_text("当前还没有账务数据，请先在「记账 → 记一笔」录入收入与支出凭证，我就能帮你核算经营情况。")]
+        return [{
+            "role": "agent",
+            "content_type": "kpi_card",
+            "content": "本月经营情况",
+            "payload": {
+                "title": "经营概览",
+                "kpis": [
+                    {"label": "净利润", "value": f"¥{dash['net_profit']:,.2f}"},
+                    {"label": "营业收入", "value": f"¥{dash['revenue']:,.2f}"},
+                ],
+            },
+        }]
+
+    return [_text("我是云账 AI 会计助手。可以问我：这个月赚多少 / 要交多少税 / 有什么风险 / 待办有哪些。")]
+
+
+async def _tax_reply(db: AsyncSession, tenant_id: str) -> dict:
+    """按当前账务计算应缴税额，返回 summary_card。"""
+    from ..models import Tenant
+    from . import tax_service
+
+    dash = await get_dashboard(db, tenant_id, _current_period())
+    tenant = await db.get(Tenant, tenant_id)
+    tax_type = tenant.tax_type if tenant else "small"
+
+    vat = tax_service.calc_vat(tax_type, dash["revenue"])
+    surcharge = tax_service.calc_surcharge(vat, tax_type)
+    cit = tax_service.calc_cit(dash["net_profit"])
+    total = vat + surcharge + cit
+
+    return {
+        "role": "agent",
+        "content_type": "summary_card",
+        "content": "本期应缴税费",
+        "payload": {
+            "title": "税务概览",
+            "rows": [
+                {"label": "增值税", "sub": f"¥{vat:,.2f}"},
+                {"label": "附加税", "sub": f"¥{surcharge:,.2f}"},
+                {"label": "企业所得税", "sub": f"¥{cit:,.2f}"},
+                {"label": "合计", "sub": f"¥{total:,.2f}"},
+            ],
+        },
+    }
 
 
 def _current_period() -> str:

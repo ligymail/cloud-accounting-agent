@@ -26,6 +26,8 @@ export const api = {
   getTenant: (id) => request(`/tenants/${id}`),
   // 科目
   listAccounts: (tid) => request(`/tenants/${tid}/accounts`),
+  createAccount: (tid, data) =>
+    request(`/tenants/${tid}/accounts`, { method: 'POST', body: JSON.stringify(data) }),
   // 凭证
   createVoucher: (data) => request('/vouchers', { method: 'POST', body: JSON.stringify(data) }),
   listVouchers: (tid) => request(`/tenants/${tid}/vouchers`),
@@ -33,16 +35,30 @@ export const api = {
   confirmVoucher: (id) => request(`/vouchers/${id}/confirm`, { method: 'PATCH' }),
   // 原始凭证/OCR/流水
   recognize: () => request('/documents/recognize'),
+  listDocuments: (tid) => request(`/tenants/${tid}/documents`),
+  createDocument: (data) => request('/documents', { method: 'POST', body: JSON.stringify(data) }),
   listTransactions: (tid, period) =>
     request(`/tenants/${tid}/bank/transactions${period ? `?period=${period}` : ''}`),
   // 员工/工资/资产/往来/税务
   listEmployees: (tid) => request(`/tenants/${tid}/employees`),
+  createEmployee: (tid, data) =>
+    request(`/tenants/${tid}/employees`, { method: 'POST', body: JSON.stringify(data) }),
   calcPayroll: (tid, data) =>
     request(`/tenants/${tid}/payrolls/calc`, { method: 'POST', body: JSON.stringify(data) }),
   listAssets: (tid) => request(`/tenants/${tid}/assets`),
+  runAccruals: (tid, period) =>
+    request(`/tenants/${tid}/accruals?period=${period}`, { method: 'POST' }),
   listReceivables: (tid) => request(`/tenants/${tid}/receivables`),
+  createCounterparty: (tid, data) =>
+    request(`/tenants/${tid}/counterparties`, { method: 'POST', body: JSON.stringify(data) }),
+  createReceivable: (tid, data) =>
+    request(`/tenants/${tid}/receivables`, { method: 'POST', body: JSON.stringify(data) }),
   calcTax: (data) => request('/tax/calc', { method: 'POST', body: JSON.stringify(data) }),
   listTaxRisks: (tid) => request(`/tenants/${tid}/tax/risks`),
+  // 会计期间
+  listPeriods: (tid) => request(`/tenants/${tid}/periods`),
+  closePeriod: (tid, period) =>
+    request(`/tenants/${tid}/periods/close`, { method: 'POST', body: JSON.stringify({ period }) }),
   // 报表
   getDashboard: (tid, period) =>
     request(`/tenants/${tid}/dashboard${period ? `?period=${period}` : ''}`),

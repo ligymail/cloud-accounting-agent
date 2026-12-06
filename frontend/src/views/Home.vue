@@ -1,72 +1,130 @@
 <script setup>
-import { inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import { api } from '../api'
+import { fmt, currentPeriod, monthLabel } from '../utils'
 
 const tenantId = inject('tenantId')
-const dash = ref({ revenue: 0, expense: 0, net_profit: 0, cashflow: 0, tax_payable: 0 })
+const openSub = inject('openSub')
+const goTab = inject('goTab')
 
-const fmt = (n) =>
-  '¥' + Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const tenant = ref({ name: '我的企业' })
+const dash = ref({ revenue: 0, expense: 0, net_profit: 0, cashflow: 0, tax_payable: 0, pending_confirm: 0, tax_risks: 0 })
+const period = ref(currentPeriod())
 
-onMounted(async () => {
-  if (!tenantId.value) return
-  try {
-    dash.value = await api.getDashboard(tenantId.value)
-  } catch (e) {
-    console.error(e)
-  }
-})
+const expenseBreakdown = ref([])
 
-const reminders = [
-  { label: '本月增值税申报', sub: '季度内免征，仍需按期申报', tag: 'info' },
-  { label: '待确认记账', sub: '暂无待确认凭证', tag: 'success' },
-  { label: '税务风险', sub: '暂无风险提示', tag: 'success' },
+const EXPENSE_GROUPS = [
+  { codes: ['6401'], name: '营业成本' },
+  { codes: ['6601'], name: '销售费用' },
+  { codes: ['6602'], name: '管理费用' },
+  { codes: ['6603'], name: '财务费用' },
+  { codes: ['6403'], name: '税金及附加' },
 ]
+
+function load() {
+  api.getTenant(tenantId.value).then((t) => (tenant.value = t)).catch(() => {})
+  api.getDashboard(tenantId.value, period.value).then((d) => (dash.value = d)).catch(() => {})
+  api.listVouchers(tenantId.value).then((vs) => {
+    const map = {}
+    for (const v of vs) {
+      if (v.period !== period.value) continue
+      for (const e of v.entries) {
+        if (e.direction !== 'debit') continue
+        const g = EXPENSE_GROUPS.find((x) => x.codes.includes(e.account_code))
+        if (!g) continue
+        map[g.name] = (map[g.name] || 0) + e.amount
+      }
+    }
+    const total = Object.values(map).reduce((s, x) => s + x, 0) || 1
+    expenseBreakdown.value = Object.entries(map)
+      .map(([name, amount]) => ({ name, amount, pct: Math.round((amount / total) * 100) }))
+      .sort((a, b) => b.amount - a.amount)
+  }).catch(() => {})
+}
+
+onMounted(load)
 </script>
 
 <template>
   <div>
-    <div class="topbar">
-      <div>
-        <div class="title">云账 · 经营看板</div>
-        <div class="sub">本月经营概况</div>
-      </div>
-      <span class="tag success" style="margin-left:auto">经营良好</span>
+    <div class="navbar">
+      <div class="t">{{ tenant.name }}</div>
+      <div class="spacer"></div>
+      <span class="tag high">经营良好</span>
+      <span class="tag info">{{ Number(period.split('-')[1]) }} 月</span>
     </div>
 
-    <div class="card">
-      <div class="label">本月净利润</div>
-      <div class="big"><span class="grad">{{ fmt(dash.net_profit) }}</span></div>
+    <div class="big-num">
+      <div class="l">本月净利润</div>
+      <div class="n"><b>{{ fmt(dash.net_profit) }}</b></div>
+      <div class="d cyan">按权责发生制实时核算</div>
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi">
-        <div class="l">收入</div>
-        <div class="v">{{ fmt(dash.revenue) }}</div>
-      </div>
-      <div class="kpi">
-        <div class="l">支出</div>
-        <div class="v">{{ fmt(dash.expense) }}</div>
-      </div>
-      <div class="kpi">
-        <div class="l">净现金流</div>
-        <div class="v">{{ fmt(dash.revenue - dash.expense) }}</div>
-      </div>
-      <div class="kpi">
-        <div class="l">待缴税</div>
-        <div class="v" style="color: var(--warning)">{{ fmt(dash.tax_payable) }}</div>
+      <div class="kpi"><div class="lb">本月收入</div><div class="v">{{ fmt(dash.revenue) }}</div><div class="d up">营业收入</div></div>
+      <div class="kpi"><div class="lb">本月支出</div><div class="v">{{ fmt(dash.expense) }}</div><div class="d down">成本及费用</div></div>
+      <div class="kpi"><div class="lb">现金流</div><div class="v" style="color: var(--cyan)">{{ fmt(dash.cashflow) }}</div><div class="d up">银行存款净流入</div></div>
+      <div class="kpi"><div class="lb">待缴税额</div><div class="v" style="color: var(--warning)">{{ fmt(dash.tax_payable) }}</div><div class="d">增值税 + 附加</div></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="cc-h"><div class="cc-t">收支对比</div><div class="legend"><span><i style="background: var(--brand)"></i>收入</span><span><i style="background: var(--border-2)"></i>支出</span></div></div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 12px; color: var(--text-2); width: 40px">收入</span>
+          <div style="flex: 1; height: 12px; background: var(--surface-2); border-radius: 6px; overflow: hidden">
+            <div style="height: 100%; background: linear-gradient(90deg, #22d3ee, #3b82f6); border-radius: 6px" :style="{ width: (dash.revenue > 0 ? 100 : 0) + '%' }"></div>
+          </div>
+          <span style="font-size: 11px; color: var(--text-3); font-family: var(--font-num)">{{ fmt(dash.revenue) }}</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 12px; color: var(--text-2); width: 40px">支出</span>
+          <div style="flex: 1; height: 12px; background: var(--surface-2); border-radius: 6px; overflow: hidden">
+            <div style="height: 100%; background: rgba(148,163,184,.4); border-radius: 6px" :style="{ width: (dash.revenue > 0 ? Math.min(100, dash.expense / dash.revenue * 100) : 0) + '%' }"></div>
+          </div>
+          <span style="font-size: 11px; color: var(--text-3); font-family: var(--font-num)">{{ fmt(dash.expense) }}</span>
+        </div>
       </div>
     </div>
 
-    <div class="section">今日提醒</div>
-    <div class="card" style="padding: 6px 16px">
-      <div v-for="(r, i) in reminders" :key="i" class="row">
-        <div class="grow">
-          <div class="t">{{ r.label }}</div>
-          <div class="s">{{ r.sub }}</div>
+    <div class="chart-card">
+      <div class="cc-h"><div class="cc-t">费用构成</div><div class="legend"><span><i style="background: var(--cyan)"></i>本月支出</span></div></div>
+      <div v-if="expenseBreakdown.length" style="display: flex; flex-direction: column; gap: 10px">
+        <div v-for="e in expenseBreakdown" :key="e.name" style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 12px; color: var(--text-2); width: 48px">{{ e.name }}</span>
+          <div style="flex: 1; height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden">
+            <div style="height: 100%; background: linear-gradient(90deg, #3b82f6, #22d3ee); border-radius: 5px" :style="{ width: e.pct + '%' }"></div>
+          </div>
+          <span style="font-size: 11px; color: var(--text-3); font-family: var(--font-num)">{{ fmt(e.amount) }}</span>
         </div>
-        <span class="tag" :class="r.tag">{{ r.tag === 'info' ? '待办' : '正常' }}</span>
       </div>
+      <div v-else class="s" style="color: var(--text-3)">本月暂无费用发生</div>
+    </div>
+
+    <div class="section-title">今日提醒</div>
+    <div class="remind" @click="goTab('book')">
+      <div class="r-ic" :style="dash.pending_confirm ? 'background: var(--warning-bg); color: var(--warning)' : 'background: var(--success-bg); color: var(--success)'">{{ dash.pending_confirm ? '!' : '✓' }}</div>
+      <div>
+        <div class="r-t">{{ dash.pending_confirm ? dash.pending_confirm + ' 笔记账待确认' : '暂无待确认凭证' }}</div>
+        <div class="r-s">{{ dash.pending_confirm ? '低置信度 · 去记账里处理' : '所有凭证已入账' }}</div>
+      </div>
+      <span class="r-arrow">›</span>
+    </div>
+    <div class="remind" @click="goTab('tax')">
+      <div class="r-ic" style="background: var(--danger-bg); color: var(--danger)">税</div>
+      <div>
+        <div class="r-t">增值税申报</div>
+        <div class="r-s">{{ monthLabel(period) }} · 算税后导出申报表</div>
+      </div>
+      <span class="r-arrow">›</span>
+    </div>
+    <div class="remind" @click="openSub('risk')">
+      <div class="r-ic" :style="dash.tax_risks ? 'background: var(--danger-bg); color: var(--danger)' : 'background: var(--info-bg); color: var(--cyan)'">{{ dash.tax_risks ? '!' : '✓' }}</div>
+      <div>
+        <div class="r-t">{{ dash.tax_risks ? dash.tax_risks + ' 项税务风险提示' : '暂无税务风险' }}</div>
+        <div class="r-s">查看风险中心</div>
+      </div>
+      <span class="r-arrow">›</span>
     </div>
   </div>
 </template>

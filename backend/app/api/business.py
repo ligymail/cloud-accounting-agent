@@ -1,4 +1,5 @@
-"""业务 API：工资、资产、往来款、税务。"""
+"""业务 API：工资、资产、往来款、税务、会计期间。"""
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -7,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..models import (
+    AccountingPeriod,
     Accrual,
     Counterparty,
     Employee,
@@ -216,6 +218,52 @@ async def list_receivables(
         }
         for item, name in rows
     ]
+
+
+# ---------- 会计期间 / 结账 ----------
+@router.get("/tenants/{tenant_id}/periods")
+async def list_periods(
+    tenant_id: str, _: str = Depends(verify_tenant), db: AsyncSession = Depends(get_db)
+):
+    stmt = (
+        select(AccountingPeriod)
+        .where(AccountingPeriod.tenant_id == tenant_id)
+        .order_by(AccountingPeriod.period)
+    )
+    periods = list((await db.execute(stmt)).scalars().all())
+    return [
+        {
+            "period": p.period,
+            "status": p.status,
+            "closed_at": p.closed_at.isoformat() if p.closed_at else None,
+        }
+        for p in periods
+    ]
+
+
+@router.post("/tenants/{tenant_id}/periods/close")
+async def close_period(
+    tenant_id: str,
+    payload: dict,
+    _: str = Depends(verify_tenant),
+    db: AsyncSession = Depends(get_db),
+):
+    """月末结账：将指定会计期间置为 closed。"""
+    period = payload.get("period")
+    if not period:
+        raise HTTPException(400, "缺少会计期间 period")
+    stmt = select(AccountingPeriod).where(
+        AccountingPeriod.tenant_id == tenant_id, AccountingPeriod.period == period
+    )
+    p = (await db.execute(stmt)).scalar_one_or_none()
+    if not p:
+        p = AccountingPeriod(tenant_id=tenant_id, period=period, status="open")
+        db.add(p)
+        await db.flush()
+    p.status = "closed"
+    p.closed_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {"period": period, "status": p.status}
 
 
 # ---------- 税务 ----------

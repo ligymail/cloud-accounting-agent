@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ..models import Voucher, VoucherEntry, Account
+from ..models import Voucher, VoucherEntry, Account, TaxRisk
 
 
 async def _period_entries(db: AsyncSession, tenant_id: str, period: str) -> list[VoucherEntry]:
@@ -40,6 +40,9 @@ async def get_dashboard(db: AsyncSession, tenant_id: str, period: str) -> dict:
             revenue += e.amount
         elif _is_cost_expense(code) and e.direction == "debit":
             expense += e.amount
+        # 净现金流 = 银行存款(1002) 借方-贷方净额（真实资金净流入）
+        if code == "1002":
+            cashflow += e.amount if e.direction == "debit" else -e.amount
     net_profit = revenue - expense
 
     # 待缴税：简化按增值税 + 附加 + 所得税估算
@@ -51,6 +54,22 @@ async def get_dashboard(db: AsyncSession, tenant_id: str, period: str) -> dict:
     cit = calc_cit(net_profit)
     tax_payable = vat + surcharge + cit
 
+    # 待确认凭证数 + 未处理风险数（用于首页提醒）
+    pending = (
+        await db.execute(
+            select(Voucher.id).where(
+                Voucher.tenant_id == tenant_id, Voucher.status.in_(("draft", "pending"))
+            )
+        )
+    ).scalars().all()
+    risks = (
+        await db.execute(
+            select(TaxRisk.id).where(
+                TaxRisk.tenant_id == tenant_id, TaxRisk.status == "open"
+            )
+        )
+    ).scalars().all()
+
     return {
         "period": period,
         "revenue": revenue,
@@ -58,4 +77,6 @@ async def get_dashboard(db: AsyncSession, tenant_id: str, period: str) -> dict:
         "net_profit": net_profit,
         "cashflow": cashflow,
         "tax_payable": tax_payable,
+        "pending_confirm": len(pending),
+        "tax_risks": len(risks),
     }

@@ -1,8 +1,11 @@
 <script setup>
-import { inject, nextTick, ref } from 'vue'
+import { inject, nextTick, onMounted, ref } from 'vue'
 import { api } from '../api'
+import VoucherEntry from './VoucherEntry.vue'
 
 const tenantId = inject('tenantId')
+const mode = ref('chat')
+const autoCount = ref(0)
 const messages = ref([
   {
     role: 'agent',
@@ -32,71 +35,85 @@ async function send(text) {
     messages.value.push({ role: 'agent', content_type: 'text', content: '抱歉，出错了：' + e.message, payload: null })
   } finally {
     loading.value = false
-    nextTick(() => scrollRef.value && (scrollRef.value.scrollTop = scrollRef.value.scrollHeight))
+    scroll()
   }
 }
+
+function scroll() {
+  nextTick(() => {
+    if (scrollRef.value) scrollRef.value.scrollTop = scrollRef.value.scrollHeight
+  })
+}
+
+onMounted(async () => {
+  try {
+    const vs = await api.listVouchers(tenantId.value)
+    autoCount.value = vs.filter((v) => v.status === 'confirmed').length
+  } catch (e) {
+    console.error(e)
+  }
+})
 </script>
 
 <template>
-  <div style="display: flex; flex-direction: column; height: 100%">
-    <div class="topbar">
-      <div>
-        <div class="title">AI 记账</div>
-        <div class="sub">对话式记账与查账</div>
+  <VoucherEntry v-if="mode === 'entry'" @back="mode = 'chat'" @done="mode = 'chat'" />
+  <div v-else style="display: flex; flex-direction: column; height: 100%">
+    <div class="chat-top">
+      <div class="logo">云</div>
+      <div style="flex: 1; min-width: 0">
+        <div class="co">AI 好会计</div>
+        <div class="co-sub"><span class="online-dot"></span>在线 · 已入账 {{ autoCount }} 笔</div>
       </div>
-      <span class="tag info" style="margin-left:auto">在线</span>
+      <div class="credit-pill">A 级</div>
+      <button class="btn btn-soft btn-sm" style="margin-left: 6px" @click="mode = 'entry'">＋ 记一笔</button>
     </div>
 
-    <div ref="scrollRef" class="chat" style="flex: 1; overflow-y: auto; padding-bottom: 8px">
-      <div v-for="(m, i) in messages" :key="i" class="msg" :class="m.role">
-        <div v-if="m.role === 'agent'" class="avatar">云</div>
-        <div class="bubble-wrap">
+    <div ref="scrollRef" class="chat-scroll">
+      <div class="time-stamp">今天</div>
+      <div v-for="(m, i) in messages" :key="i" class="msg-row" :class="m.role">
+        <div v-if="m.role === 'agent'" class="agent-avatar">云</div>
+        <div class="msg-col">
           <div v-if="m.content" class="bubble" :class="m.role">{{ m.content }}</div>
 
-          <!-- KPI 卡 -->
-          <div v-if="m.content_type === 'kpi_card' && m.payload" class="card" style="margin-top: 8px">
-            <div class="label">{{ m.payload.title }}</div>
-            <div v-for="(k, j) in m.payload.kpis" :key="j" class="row">
-              <div class="grow"><div class="t">{{ k.label }}</div></div>
-              <div class="amt">{{ k.value }}</div>
+          <div v-if="m.content_type === 'kpi_card' && m.payload" class="a-card">
+            <div class="ac-h"><div class="h-ic" style="background: var(--info-bg); color: var(--info)">▤</div><div class="h-t">{{ m.payload.title }}</div></div>
+            <div v-for="(k, j) in m.payload.kpis" :key="j" class="sum-row" style="cursor: default">
+              <div style="flex: 1"><div class="sr-t">{{ k.label }}</div></div>
+              <div class="f-amt in" style="font-size: 13px">{{ k.value }}</div>
             </div>
           </div>
 
-          <!-- 摘要卡 -->
-          <div v-if="m.content_type === 'summary_card' && m.payload" class="card" style="margin-top: 8px">
-            <div class="label">{{ m.payload.title }}</div>
-            <div v-for="(r, j) in m.payload.rows" :key="j" class="row">
-              <div class="grow">
-                <div class="t">{{ r.label }}</div>
-                <div class="s">{{ r.sub }}</div>
-              </div>
+          <div v-if="m.content_type === 'summary_card' && m.payload" class="a-card">
+            <div class="ac-h"><div class="h-ic" style="background: var(--success-bg); color: var(--success)">☰</div><div class="h-t">{{ m.payload.title }}</div></div>
+            <div v-for="(r, j) in m.payload.rows" :key="j" class="sum-row" style="cursor: default">
+              <div><div class="sr-t">{{ r.label }}</div><div class="sr-s">{{ r.sub }}</div></div>
+            </div>
+          </div>
+
+          <div v-if="m.content_type === 'confirm_card' && m.payload" class="confirm-card">
+            <div class="cc-head"><span class="tag low">低置信度</span><span class="c-t">{{ m.payload.title }}</span></div>
+            <div class="cc-body">{{ m.payload.reason }}</div>
+            <div class="cc-actions">
+              <div class="btn btn-primary btn-sm" style="flex: 1">确认</div>
+              <div class="btn btn-ghost btn-sm" style="flex: 1">修改科目</div>
             </div>
           </div>
         </div>
       </div>
-      <div v-if="loading" class="msg agent">
-        <div class="avatar">云</div>
-        <div class="bubble">思考中…</div>
+      <div v-if="loading" class="msg-row agent">
+        <div class="agent-avatar">云</div>
+        <div class="msg-col"><div class="bubble agent">思考中…</div></div>
       </div>
     </div>
 
-    <div style="flex-shrink: 0; padding-bottom: 12px">
-      <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px">
-        <span
-          v-for="c in chips"
-          :key="c"
-          class="tag info"
-          style="cursor: pointer; padding: 5px 10px"
-          @click="send(c)"
-        >{{ c }}</span>
+    <div class="composer">
+      <div class="quick-chips">
+        <span v-for="c in chips" :key="c" class="qchip" @click="send(c)">{{ c }}</span>
       </div>
-      <div class="chat-input">
-        <input
-          v-model="input"
-          placeholder="问我任何账务问题…"
-          @keyup.enter="send()"
-        />
-        <button class="btn btn-primary" style="width: auto; padding: 12px 20px" @click="send()">发送</button>
+      <div class="inp-wrap">
+        <input v-model="input" placeholder="问我任何财务问题…" @keyup.enter="send()" />
+        <div class="mic">🎤</div>
+        <div class="send" @click="send()">➤</div>
       </div>
     </div>
   </div>
