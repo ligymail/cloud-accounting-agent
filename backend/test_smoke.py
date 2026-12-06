@@ -37,7 +37,7 @@ async def main() -> None:
         print("✓ 健康检查", r.json())
 
         # 2. 科目列表
-        r = await client.get(f"/tenants/{tid}/accounts")
+        r = await client.get(f"/api/tenants/{tid}/accounts")
         assert r.status_code == 200
         accounts = r.json()
         acc = {a["code"]: a["id"] for a in accounts}
@@ -45,7 +45,7 @@ async def main() -> None:
         print(f"✓ 标准科目 {len(accounts)} 个")
 
         # 3. 创建收入凭证（借贷平衡）
-        r = await client.post("/vouchers", json={
+        r = await client.post("/api/vouchers", json={
             "tenant_id": tid, "voucher_no": "记-2026-001", "period": "2026-12",
             "voucher_date": "2026-12-04", "summary": "确认本月收入",
             "entries": [
@@ -57,7 +57,7 @@ async def main() -> None:
         print("✓ 收入凭证创建", r.json()["voucher_no"], "状态", r.json()["status"])
 
         # 4. 借贷不平衡应被拒绝
-        r = await client.post("/vouchers", json={
+        r = await client.post("/api/vouchers", json={
             "tenant_id": tid, "voucher_no": "记-2026-002", "period": "2026-12",
             "voucher_date": "2026-12-05", "summary": "不平衡",
             "entries": [
@@ -72,7 +72,7 @@ async def main() -> None:
             ("记-2026-003", "6602", "23780.00", "管理费用"),
             ("记-2026-004", "6401", "28400.00", "主营业务成本"),
         ]:
-            r = await client.post("/vouchers", json={
+            r = await client.post("/api/vouchers", json={
                 "tenant_id": tid, "voucher_no": no, "period": "2026-12",
                 "voucher_date": "2026-12-05", "summary": summary,
                 "entries": [
@@ -84,7 +84,7 @@ async def main() -> None:
         print("✓ 费用/成本凭证创建")
 
         # 6. dashboard 聚合
-        r = await client.get(f"/tenants/{tid}/dashboard?period=2026-12")
+        r = await client.get(f"/api/tenants/{tid}/dashboard?period=2026-12")
         assert r.status_code == 200
         dash = r.json()
         assert dash["revenue"] == 86420.0 and dash["expense"] == 52180.0
@@ -92,12 +92,12 @@ async def main() -> None:
         print("✓ dashboard 聚合", dash)
 
         # 7. 算税
-        r = await client.post("/tax/calc", json={"tenant_id": tid, "period": "2026-12"})
+        r = await client.post("/api/tax/calc", json={"tenant_id": tid, "period": "2026-12"})
         assert r.status_code == 200
         print("✓ 算税", r.json()["taxes"])
 
         # 8. 工资个税
-        r = await client.post(f"/tenants/{tid}/payrolls/calc", json={
+        r = await client.post(f"/api/tenants/{tid}/payrolls/calc", json={
             "gross_salary": 20000, "social_personal": 2000,
             "provident_personal": 1000, "special_deduct": 3000,
         })
@@ -107,7 +107,7 @@ async def main() -> None:
         print("✓ 工资个税计算", p)
 
         # 9. Agent 对话
-        r = await client.post("/agent/chat", json={"tenant_id": tid, "message": "这个月赚多少？"})
+        r = await client.post("/api/agent/chat", json={"tenant_id": tid, "message": "这个月赚多少？"})
         assert r.status_code == 200
         msgs = r.json()["messages"]
         assert any(m["content_type"] == "kpi_card" for m in msgs)

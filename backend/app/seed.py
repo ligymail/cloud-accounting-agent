@@ -18,7 +18,9 @@ STANDARD_ACCOUNTS = [
     ("1221", "其他应收款", "asset", "debit"),
     ("1405", "库存商品", "asset", "debit"),
     ("1601", "固定资产", "asset", "debit"),
+    ("1602", "累计折旧", "asset", "credit"),
     ("1701", "无形资产", "asset", "debit"),
+    ("1702", "累计摊销", "asset", "credit"),
     ("2001", "短期借款", "liability", "credit"),
     ("2202", "应付账款", "liability", "credit"),
     ("2203", "预收账款", "liability", "credit"),
@@ -32,12 +34,14 @@ STANDARD_ACCOUNTS = [
     ("6001", "主营业务收入", "pnl", "credit"),
     ("6051", "其他业务收入", "pnl", "credit"),
     ("6301", "营业外收入", "pnl", "credit"),
+    ("6111", "其他收益", "pnl", "credit"),
     ("6401", "主营业务成本", "pnl", "debit"),
     ("6403", "税金及附加", "pnl", "debit"),
     ("6601", "销售费用", "pnl", "debit"),
     ("6602", "管理费用", "pnl", "debit"),
     ("6603", "财务费用", "pnl", "debit"),
     ("6711", "营业外支出", "pnl", "debit"),
+    ("6801", "所得税费用", "pnl", "debit"),
 ]
 
 

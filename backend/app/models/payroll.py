@@ -21,6 +21,11 @@ class Employee(Base, UUIDPkMixin, TimestampMixin):
     social_ins_base: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     provident_base: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     special_deductions: Mapped[dict | None] = mapped_column(JSON)
+    social_personal: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    social_company: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    special_monthly: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    cume_taxable: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    cume_tax_paid: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
     status: Mapped[str] = mapped_column(String(20), default="active")  # active/resigned
 
 

@@ -1,18 +1,15 @@
 <script setup>
 import { computed, inject, onMounted, ref } from 'vue'
 import { api } from '../api'
-import { fmt, fmtNum, currentPeriod, monthLabel } from '../utils'
+import { fmt, fmtNum, monthLabel } from '../utils'
+import PeriodPicker from '../components/PeriodPicker.vue'
 
 const tenantId = inject('tenantId')
 const openSub = inject('openSub')
 
 const vouchers = ref([])
-const period = ref(currentPeriod())
-
-const periods = computed(() => {
-  const set = new Set(vouchers.value.map((v) => v.period))
-  return [...set].sort()
-})
+const period = inject('period')
+const setPeriod = inject('setPeriod')
 
 const inPeriod = computed(() => vouchers.value.filter((v) => v.period === period.value))
 
@@ -42,9 +39,13 @@ const groups = computed(() => {
 })
 
 function shift(dir) {
-  const i = periods.value.indexOf(period.value)
-  const next = periods.value[i + dir]
-  if (next) period.value = next
+  const [year, month] = period.value.split('-').map(Number)
+  const target = new Date(year, month - 1 + dir, 1)
+  const next = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`
+  const now = new Date()
+  const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  if (next > current) return
+  setPeriod(next)
 }
 
 onMounted(async () => {
@@ -66,7 +67,7 @@ onMounted(async () => {
 
     <div class="month-switch">
       <div class="arrow" @click="shift(-1)">‹</div>
-      <div class="m">{{ monthLabel(period) }}</div>
+      <div class="m"><PeriodPicker /></div>
       <div class="arrow" @click="shift(1)">›</div>
     </div>
 

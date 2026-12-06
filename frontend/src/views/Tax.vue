@@ -1,25 +1,29 @@
 <script setup>
-import { inject, onMounted, ref } from 'vue'
+import { inject, onMounted, ref, watch } from 'vue'
 import { api } from '../api'
-import { fmt, currentPeriod } from '../utils'
+import { fmt } from '../utils'
+import PeriodPicker from '../components/PeriodPicker.vue'
 
 const tenantId = inject('tenantId')
 const openSub = inject('openSub')
 
 const tax = ref(null)
 const risks = ref([])
-const period = ref(currentPeriod())
+const period = inject('period')
 
-const taxName = { vat: '增值税', surcharge: '附加税', cit: '企业所得税' }
+const taxName = { vat: '增值税', surcharge: '附加税', stamp: '印花税', cit: '企业所得税' }
 
-onMounted(async () => {
+async function load() {
   try {
     tax.value = await api.calcTax({ tenant_id: tenantId.value, period: period.value })
     risks.value = await api.listTaxRisks(tenantId.value)
   } catch (e) {
     console.error(e)
   }
-})
+}
+
+onMounted(load)
+watch(period, load)
 </script>
 
 <template>
@@ -28,6 +32,7 @@ onMounted(async () => {
       <div class="t">税务</div>
       <div class="spacer"></div>
       <span class="tag info" style="cursor: pointer" @click="openSub('invoice')">发票管理</span>
+      <PeriodPicker />
       <span class="tag info">{{ tax ? (tax.tax_type === 'small' ? '小规模纳税人' : '一般纳税人') : '' }}</span>
     </div>
 
@@ -61,8 +66,8 @@ onMounted(async () => {
     </div>
     <div class="tax-row">
       <div class="tr-ic" style="background: var(--surface-2); color: var(--text-2)">印</div>
-      <div class="tr-body"><div class="tr-t">印花税</div><div class="tr-s">按次 · 本月无</div></div>
-      <span class="tag mute">无</span>
+      <div class="tr-body"><div class="tr-t">印花税</div><div class="tr-s">购销合同 · 收入万分之三测算</div></div>
+      <span class="tag" :class="tax && tax.taxes.stamp > 0 ? 'low' : 'mute'">{{ tax && tax.taxes.stamp > 0 ? '待申报' : '无' }}</span>
     </div>
 
     <div class="section-title">本月应缴税额</div>
@@ -76,6 +81,19 @@ onMounted(async () => {
       </div>
       <button class="btn btn-primary" style="margin-top: 14px">导出增值税申报表</button>
     </div>
+
+    <template v-if="tax && tax.adjustments">
+      <div class="section-title">企业所得税纳税调整</div>
+      <div class="card" style="padding: 14px">
+        <div class="row-kv"><span>利润总额</span><span class="v">{{ fmt(tax.adjustments.profit_before_tax) }}</span></div>
+        <div class="row-kv"><span>业务招待费发生额</span><span class="v">{{ fmt(tax.adjustments.entertainment) }}</span></div>
+        <div class="row-kv"><span>可扣除限额</span><span class="v">{{ fmt(tax.adjustments.entertainment_limit) }}</span></div>
+        <div class="row-kv"><span>纳税调增额</span><span class="v">{{ fmt(tax.adjustments.entertainment_addback) }}</span></div>
+        <div class="row-kv"><span>固定资产一次性扣除</span><span class="v">{{ fmt(tax.adjustments.one_time_deduction) }}</span></div>
+        <div class="row-kv"><span>印花税计税依据</span><span class="v">{{ fmt(tax.adjustments.stamp_base) }}</span></div>
+        <div class="row-kv"><span>调整后应纳税所得额</span><span class="v cyan">{{ fmt(tax.adjustments.taxable_profit) }}</span></div>
+      </div>
+    </template>
 
     <div class="section-title">申报日历</div>
     <div class="cal-row"><span class="dot pending"></span><div><div class="c-t">增值税 + 附加税</div><div class="c-s">次月 15 日前</div></div><span class="c-tag" style="background: var(--warning-bg); color: var(--warning)">待申报</span></div>

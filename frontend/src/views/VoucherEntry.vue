@@ -10,11 +10,13 @@ const accounts = ref([])
 const date = ref(todayStr())
 const summary = ref('')
 const lines = ref([
-  { account_code: '1002', direction: 'debit', amount: '' },
-  { account_code: '4001', direction: 'credit', amount: '' },
+  { account_code: '1002', direction: 'debit', amount: '', counterparty: '' },
+  { account_code: '4001', direction: 'credit', amount: '', counterparty: '' },
 ])
 const submitting = ref(false)
 const msg = ref('')
+
+const AUX_CODES = ['1122', '1123', '2202', '2203']
 
 const templates = [
   { name: '注册资金入账', summary: '收到注册资本', lines: [['1002', 'debit'], ['4001', 'credit']] },
@@ -41,11 +43,11 @@ const balanced = computed(
 
 function applyTemplate(t) {
   summary.value = t.summary
-  lines.value = t.lines.map(([account_code, direction]) => ({ account_code, direction, amount: '' }))
+  lines.value = t.lines.map(([account_code, direction]) => ({ account_code, direction, amount: '', counterparty: '' }))
 }
 
 function addLine() {
-  lines.value.push({ account_code: '1002', direction: 'debit', amount: '' })
+  lines.value.push({ account_code: '1002', direction: 'debit', amount: '', counterparty: '' })
 }
 
 function removeLine(i) {
@@ -65,6 +67,7 @@ async function submit() {
       account_id: accounts.value.find((a) => a.code === l.account_code)?.id,
       direction: l.direction,
       amount: String(Number(l.amount).toFixed(2)),
+      aux: AUX_CODES.includes(l.account_code) && l.counterparty ? { counterparty: l.counterparty } : null,
     }))
     const period = date.value.slice(0, 7)
     const voucher_no = '记-' + date.value.replace(/-/g, '') + '-' + Date.now().toString().slice(-4)
@@ -122,16 +125,24 @@ onMounted(async () => {
       </div>
 
       <div class="label" style="font-size: 12px; color: var(--text-2); margin-bottom: 8px">借贷分录</div>
-      <div v-for="(l, i) in lines" :key="i" style="display: flex; gap: 6px; margin-bottom: 8px; align-items: center">
-        <select v-model="l.account_code" style="flex: 1; min-width: 0">
-          <option v-for="a in accounts" :key="a.id" :value="a.code">{{ a.code }} {{ a.name }}</option>
-        </select>
-        <select v-model="l.direction" style="width: 60px">
-          <option value="debit">借</option>
-          <option value="credit">贷</option>
-        </select>
-        <input v-model="l.amount" type="number" step="0.01" placeholder="金额" style="width: 100px" />
-        <div class="back" style="width: 30px; height: 30px" @click="removeLine(i)">✕</div>
+      <div v-for="(l, i) in lines" :key="i" style="margin-bottom: 8px">
+        <div style="display: flex; gap: 6px; align-items: center">
+          <select v-model="l.account_code" style="flex: 1; min-width: 0">
+            <option v-for="a in accounts" :key="a.id" :value="a.code">{{ a.code }} {{ a.name }}</option>
+          </select>
+          <select v-model="l.direction" style="width: 60px">
+            <option value="debit">借</option>
+            <option value="credit">贷</option>
+          </select>
+          <input v-model="l.amount" type="number" step="0.01" placeholder="金额" style="width: 100px" />
+          <div class="back" style="width: 30px; height: 30px" @click="removeLine(i)">✕</div>
+        </div>
+        <input
+          v-if="AUX_CODES.includes(l.account_code)"
+          v-model="l.counterparty"
+          placeholder="往来单位（辅助核算）"
+          style="margin-top: 6px"
+        />
       </div>
       <button class="btn btn-ghost btn-sm" style="margin-top: 4px" @click="addLine">＋ 加一行</button>
 

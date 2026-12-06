@@ -16,3 +16,13 @@ node_modules/
 *.db
 dist/
 .env
+
+# 运行时上传文件
+backend/uploads/
+
+# 移动端构建产物与签名密钥
+mobile/dist/
+mobile/keystore/
+
+# 测试报告
+test-report*/

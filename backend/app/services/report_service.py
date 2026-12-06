@@ -13,7 +13,11 @@ async def _period_entries(db: AsyncSession, tenant_id: str, period: str) -> list
         select(VoucherEntry)
         .join(Voucher, VoucherEntry.voucher_id == Voucher.id)
         .join(Account, VoucherEntry.account_id == Account.id)
-        .where(Voucher.tenant_id == tenant_id, Voucher.period == period)
+        .where(
+            Voucher.tenant_id == tenant_id,
+            Voucher.period == period,
+            Voucher.source_type != "closing",
+        )
         .options(selectinload(VoucherEntry.account))
     )
     result = await db.execute(stmt)
@@ -25,33 +29,60 @@ def _is_revenue(code: str) -> bool:
 
 
 def _is_cost_expense(code: str) -> bool:
-    return code.startswith("64") or code.startswith("66")  # 6401 成本 / 660x 费用
+    return code.startswith("64") or code.startswith("66") or code.startswith("68")
+
+
+async def _quarter_revenue(db: AsyncSession, tenant_id: str, period: str) -> Decimal:
+    """季度累计收入（不含税，6001/6051 贷方净额）。"""
+    year, month = int(period[:4]), int(period[5:7])
+    start = ((month - 1) // 3) * 3 + 1
+    periods = [f"{year}-{m:02d}" for m in range(start, start + 3)]
+    stmt = (
+        select(VoucherEntry)
+        .join(Voucher, VoucherEntry.voucher_id == Voucher.id)
+        .join(Account, VoucherEntry.account_id == Account.id)
+        .where(
+            Voucher.tenant_id == tenant_id,
+            Voucher.period.in_(periods),
+            Voucher.source_type != "closing",
+            Account.code.in_(["6001", "6051"]),
+        )
+    )
+    rows = list((await db.execute(stmt)).scalars().all())
+    total = sum(
+        (e.amount if e.direction == "credit" else -e.amount for e in rows),
+        Decimal("0"),
+    )
+    return total.quantize(Decimal("0.01"))
 
 
 async def get_dashboard(db: AsyncSession, tenant_id: str, period: str) -> dict:
     """聚合经营概况：收入/支出/净利润/现金流/待缴税。"""
-    entries = await _period_entries(db, tenant_id, period)
-    revenue = Decimal("0")
-    expense = Decimal("0")
-    cashflow = Decimal("0")
-    for e in entries:
-        code = e.account.code
-        if _is_revenue(code) and e.direction == "credit":
-            revenue += e.amount
-        elif _is_cost_expense(code) and e.direction == "debit":
-            expense += e.amount
-        # 净现金流 = 银行存款(1002) 借方-贷方净额（真实资金净流入）
-        if code == "1002":
-            cashflow += e.amount if e.direction == "debit" else -e.amount
-    net_profit = revenue - expense
+    from .statement_service import cashflow as cashflow_report
+    from .statement_service import income_statement
 
-    # 待缴税：简化按增值税 + 附加 + 所得税估算
-    from .tax_service import calc_cit, calc_surcharge, calc_vat
+    inc = await income_statement(db, tenant_id, period, period)
+    cf = await cashflow_report(db, tenant_id, period, period)
+    revenue = Decimal(str(inc["revenue"]))
+    expense = (
+        Decimal(str(inc["cost"]))
+        + Decimal(str(inc["tax_surcharge"]))
+        + Decimal(str(inc["selling"]))
+        + Decimal(str(inc["admin"]))
+        + Decimal(str(inc["finance"]))
+        + Decimal(str(inc["non_op_expense"]))
+    )
+    net_profit = Decimal(str(inc["net_profit"]))
+    profit_before_tax = Decimal(str(inc["total_profit"]))
+    cashflow = Decimal(str(cf["net_increase"]))
 
-    # 暂按小规模估算，具体由税务模块算
-    vat = calc_vat("small", revenue)
+    # 待缴税：增值税按季度累计判断起征点，所得税以税前利润为基数
+    from .tax_service import calc_cit, calc_surcharge, calc_vat_quarter
+
+    quarter_revenue = await _quarter_revenue(db, tenant_id, period)
+    vat = calc_vat_quarter("small", quarter_revenue)
     surcharge = calc_surcharge(vat, "small")
-    cit = calc_cit(net_profit)
+    cit = calc_cit(max(profit_before_tax, Decimal("0")))
     tax_payable = vat + surcharge + cit
 
     # 待确认凭证数 + 未处理风险数（用于首页提醒）

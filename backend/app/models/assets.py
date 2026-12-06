@@ -1,7 +1,7 @@
 """资产与计提：固定资产/无形资产、计提记录。"""
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Numeric, String
+from sqlalchemy import Boolean, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
@@ -22,6 +22,8 @@ class FixedAsset(Base, UUIDPkMixin, TimestampMixin):
     depreciation_method: Mapped[str] = mapped_column(String(20), default="straight")
     monthly_depreciation: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     accumulated_depreciation: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    # 是否适用固定资产一次性税前扣除（税会差异标记）
+    one_time_deduction: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(20), default="active")  # active/fully/disposed
 
 

@@ -2,11 +2,11 @@
 import { computed, inject, onMounted, ref } from 'vue'
 import { api } from '../api'
 import SubHeader from '../components/SubHeader.vue'
-import { fmt, currentPeriod, monthLabel } from '../utils'
+import { fmt, monthLabel } from '../utils'
 
 const tenantId = inject('tenantId')
 const employees = ref([])
-const period = ref(currentPeriod())
+const period = inject('period')
 
 const total = computed(() => employees.value.reduce((s, e) => s + (e.salary_base || 0), 0))
 

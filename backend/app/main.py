@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .api import agent, auth, business, documents, report, tenants, vouchers
+from .api import agent, auth, business, documents, phase3, report, tenants, vouchers
 from .database import init_db
 
 
@@ -26,11 +26,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def no_cache_html(request, call_next):
+    """HTML 入口禁止缓存，避免前端发版后仍加载旧 bundle。"""
+    response = await call_next(request)
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
 app.include_router(auth.router, prefix="/api")
 app.include_router(tenants.router, prefix="/api")
 app.include_router(vouchers.router, prefix="/api")
 app.include_router(documents.router, prefix="/api")
 app.include_router(business.router, prefix="/api")
+app.include_router(phase3.router, prefix="/api")
 app.include_router(report.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
 
@@ -38,6 +50,12 @@ app.include_router(agent.router, prefix="/api")
 @app.get("/health")
 async def health():
     return {"status": "ok", "app": "云账"}
+
+
+# 凭证附件目录
+_upload_dir = os.path.join(os.path.dirname(__file__), "..", "uploads")
+os.makedirs(_upload_dir, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=_upload_dir), name="uploads")
 
 
 # 挂载前端静态文件（放在最后，SPA 单页应用无 history 路由）

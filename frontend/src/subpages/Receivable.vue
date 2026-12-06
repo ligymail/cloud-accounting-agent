@@ -40,11 +40,15 @@ async function submit() {
   }
   submitting.value = true
   try {
-    const cp = await api.createCounterparty(tenantId.value, { tenant_id: tenantId.value, name: form.value.name, type: 'customer' })
+    const cp = await api.createCounterparty(tenantId.value, {
+      tenant_id: tenantId.value,
+      name: form.value.name,
+      type: seg.value === 'payable' ? 'supplier' : 'customer',
+    })
     await api.createReceivable(tenantId.value, {
       tenant_id: tenantId.value,
       counterparty_id: cp.id,
-      direction: 'receivable',
+      direction: seg.value,
       amount: String(form.value.amount),
       balance: String(form.value.amount),
       due_date: form.value.due_date,
@@ -56,6 +60,43 @@ async function submit() {
     msg.value = e.message
   } finally {
     submitting.value = false
+  }
+}
+
+async function settle(x) {
+  const input = window.prompt(`核销金额（未结 ${fmt(x.balance)}）`, String(x.balance))
+  if (input === null) return
+  const amount = Number(input)
+  if (!amount || amount <= 0) {
+    window.alert('请输入有效的核销金额')
+    return
+  }
+  try {
+    await api.settleReceivable(tenantId.value, x.id, String(amount))
+    await load()
+  } catch (e) {
+    window.alert(e.message)
+  }
+}
+
+async function postSettle(x) {
+  const label = x.direction === 'payable' ? '付款' : '收款'
+  const input = window.prompt(`${label}入账金额（未结 ${fmt(x.balance)}），将生成凭证`, String(x.balance))
+  if (input === null) return
+  const amount = Number(input)
+  if (!amount || amount <= 0) {
+    window.alert('请输入有效的金额')
+    return
+  }
+  try {
+    const res =
+      x.direction === 'payable'
+        ? await api.payPayable(tenantId.value, x.id, String(amount))
+        : await api.collectReceivable(tenantId.value, x.id, String(amount))
+    window.alert(`${label}已入账，凭证 ${res.voucher_no}`)
+    await load()
+  } catch (e) {
+    window.alert(e.message)
   }
 }
 
@@ -81,7 +122,7 @@ onMounted(load)
 
     <div v-if="showForm" class="card" style="padding: 14px; margin-bottom: 14px">
       <div class="field"><label>往来单位</label><input v-model="form.name" placeholder="如 中科院" /></div>
-      <div class="field"><label>金额</label><input v-model="form.amount" type="number" step="0.01" placeholder="应收金额" /></div>
+      <div class="field"><label>金额</label><input v-model="form.amount" type="number" step="0.01" :placeholder="seg === 'payable' ? '应付金额' : '应收金额'" /></div>
       <div class="field"><label>到期日</label><input v-model="form.due_date" type="date" /></div>
       <div v-if="msg" class="s" style="color: var(--danger); margin: 8px 0">{{ msg }}</div>
       <button class="btn btn-primary" :disabled="submitting" @click="submit">{{ submitting ? '保存中…' : '保存往来款' }}</button>
@@ -104,6 +145,8 @@ onMounted(load)
           <div class="tr-s">{{ fmt(x.balance) }} · {{ x.due_date < todayStr() ? '已逾期，建议立即催收' : '临期，提前提醒' }}</div>
         </div>
         <span class="tag" :class="x.due_date < todayStr() ? 'danger' : 'low'">{{ x.due_date < todayStr() ? '逾期' : '临期' }}</span>
+        <span v-if="x.balance > 0" class="tag info" style="cursor: pointer; margin-left: 6px" @click="postSettle(x)">{{ seg === 'payable' ? '付款入账' : '收款入账' }}</span>
+        <span v-if="x.balance > 0" class="tag" style="cursor: pointer; margin-left: 6px" @click="settle(x)">核销</span>
       </div>
     </template>
     <div v-else class="empty">暂无往来款项</div>

@@ -2,11 +2,12 @@
 import { inject, onMounted, ref } from 'vue'
 import { api } from '../api'
 import SubHeader from '../components/SubHeader.vue'
-import { currentPeriod, monthLabel } from '../utils'
+import { monthLabel } from '../utils'
+import PeriodPicker from '../components/PeriodPicker.vue'
 
 const tenantId = inject('tenantId')
 const periods = ref([])
-const period = ref(currentPeriod())
+const period = inject('period')
 const msg = ref('')
 const loading = ref(false)
 
@@ -28,6 +29,20 @@ async function close() {
   }
 }
 
+async function reopen() {
+  loading.value = true
+  msg.value = ''
+  try {
+    const res = await api.reopenPeriod(tenantId.value, period.value)
+    msg.value = `${monthLabel(period.value)} 已反结账${res.removed_vouchers?.length ? `，删除结转凭证 ${res.removed_vouchers.join('、')}` : ''}`
+    await load()
+  } catch (e) {
+    msg.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
 const statusOf = (p) => {
   const found = periods.value.find((x) => x.period === p)
   return found ? found.status : 'open'
@@ -39,7 +54,7 @@ onMounted(load)
 <template>
   <div>
     <SubHeader title="账簿设置">
-      <span class="tag info">{{ monthLabel(period) }}</span>
+      <PeriodPicker />
     </SubHeader>
 
     <div class="card" style="padding: 14px; margin-bottom: 12px">
@@ -65,6 +80,9 @@ onMounted(load)
 
     <button class="btn btn-primary" style="margin-top: 16px" :disabled="loading || statusOf(period) === 'closed'" @click="close">
       {{ loading ? '处理中…' : statusOf(period) === 'closed' ? '本期已结账' : '完成月结' }}
+    </button>
+    <button v-if="statusOf(period) === 'closed'" class="btn btn-ghost" style="margin-top: 10px" :disabled="loading" @click="reopen">
+      {{ loading ? '处理中…' : '反结账（删除结转凭证）' }}
     </button>
     <div class="s" style="text-align: center; color: var(--text-3); margin-top: 10px">结账后本期凭证将锁定，不可新增</div>
   </div>

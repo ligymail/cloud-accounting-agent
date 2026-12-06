@@ -25,8 +25,17 @@ class TenantOut(ORMModel):
     unified_credit_code: str | None
     tax_type: str
     industry: str | None
+    accounting_standard: str = "small_business"
     plan: str
     status: str
+
+
+class TenantUpdate(BaseModel):
+    name: str | None = None
+    unified_credit_code: str | None = None
+    tax_type: str | None = None
+    industry: str | None = None
+    accounting_standard: str | None = None
 
 
 # ---------- 科目 ----------
@@ -46,6 +55,7 @@ class AccountOut(ORMModel):
     direction: str
     parent_id: str | None
     is_system: bool
+    opening_balance: float = 0
 
 
 # ---------- 凭证 ----------
@@ -153,6 +163,11 @@ class EmployeeIn(BaseModel):
     social_ins_base: Decimal | None = None
     provident_base: Decimal | None = None
     special_deductions: dict | None = None
+    social_personal: Decimal = Decimal("0")
+    social_company: Decimal = Decimal("0")
+    special_monthly: Decimal = Decimal("0")
+    cume_taxable: Decimal = Decimal("0")
+    cume_tax_paid: Decimal = Decimal("0")
 
 
 class EmployeeOut(ORMModel):
@@ -162,6 +177,11 @@ class EmployeeOut(ORMModel):
     salary_base: Decimal | None
     social_ins_base: Decimal | None
     provident_base: Decimal | None
+    social_personal: Decimal = Decimal("0")
+    social_company: Decimal = Decimal("0")
+    special_monthly: Decimal = Decimal("0")
+    cume_taxable: Decimal = Decimal("0")
+    cume_tax_paid: Decimal = Decimal("0")
     status: str
 
 
@@ -174,6 +194,7 @@ class FixedAssetIn(BaseModel):
     residual_rate: Decimal = Decimal("0.05")
     useful_life_months: int
     depreciation_method: str = "straight"
+    one_time_deduction: bool = False
 
 
 # ---------- 往来 ----------
@@ -211,19 +232,36 @@ class AgentChatOut(BaseModel):
     messages: list[dict[str, Any]]
 
 
+class AgentConfirmIn(BaseModel):
+    conversation_id: str
+    message_id: str
+    confirm: bool = True
+
+
 # ---------- 认证 ----------
 class RegisterIn(BaseModel):
-    company_name: str
-    username: str = Field(min_length=3, max_length=50)
+    company_name: str = Field(min_length=2, max_length=100)
+    name: str = Field(min_length=1, max_length=50)
+    phone: str = Field(pattern=r"^1\d{10}$")
+    sms_code: str = Field(min_length=4, max_length=6)
     password: str = Field(min_length=6, max_length=100)
-    name: str | None = None
-    phone: str | None = None
     tax_type: str = "small"
 
 
 class LoginIn(BaseModel):
-    username: str
+    identifier: str  # 手机号（兼容历史账号）
     password: str
+
+
+class SmsSendIn(BaseModel):
+    phone: str = Field(pattern=r"^1\d{10}$")
+    scene: str = "register"  # register/reset
+
+
+class PasswordResetIn(BaseModel):
+    phone: str = Field(pattern=r"^1\d{10}$")
+    sms_code: str = Field(min_length=4, max_length=6)
+    new_password: str = Field(min_length=6, max_length=100)
 
 
 class AuthOut(BaseModel):
@@ -231,6 +269,8 @@ class AuthOut(BaseModel):
     tenant_id: str
     user_id: str
     name: str
+    phone: str | None = None
+    role: str = "owner"
 
 
 # ---------- 报表 ----------

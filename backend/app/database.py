@@ -38,3 +38,41 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if settings.database_url.startswith("sqlite"):
+            cols = await conn.run_sync(
+                lambda sync_conn: [
+                    row[1] for row in sync_conn.exec_driver_sql("PRAGMA table_info(accounts)")
+                ]
+            )
+            if "opening_balance" not in cols:
+                await conn.exec_driver_sql(
+                    "ALTER TABLE accounts ADD COLUMN opening_balance NUMERIC(14,2) NOT NULL DEFAULT 0"
+                )
+            emp_cols = await conn.run_sync(
+                lambda sync_conn: [
+                    row[1] for row in sync_conn.exec_driver_sql("PRAGMA table_info(employees)")
+                ]
+            )
+            for col in ("social_personal", "social_company", "special_monthly", "cume_taxable", "cume_tax_paid"):
+                if col not in emp_cols:
+                    await conn.exec_driver_sql(
+                        f"ALTER TABLE employees ADD COLUMN {col} NUMERIC(14,2) NOT NULL DEFAULT 0"
+                    )
+            asset_cols = await conn.run_sync(
+                lambda sync_conn: [
+                    row[1] for row in sync_conn.exec_driver_sql("PRAGMA table_info(fixed_assets)")
+                ]
+            )
+            if "one_time_deduction" not in asset_cols:
+                await conn.exec_driver_sql(
+                    "ALTER TABLE fixed_assets ADD COLUMN one_time_deduction BOOLEAN NOT NULL DEFAULT 0"
+                )
+            tenant_cols = await conn.run_sync(
+                lambda sync_conn: [
+                    row[1] for row in sync_conn.exec_driver_sql("PRAGMA table_info(tenants)")
+                ]
+            )
+            if "accounting_standard" not in tenant_cols:
+                await conn.exec_driver_sql(
+                    "ALTER TABLE tenants ADD COLUMN accounting_standard VARCHAR(20) NOT NULL DEFAULT 'small_business'"
+                )

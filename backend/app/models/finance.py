@@ -33,6 +33,8 @@ class Account(Base, UUIDPkMixin):
     parent_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"))
     is_system: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 期初余额：借方为正、贷方为负
+    opening_balance: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
 
 
 class AccountingPeriod(Base, UUIDPkMixin):
