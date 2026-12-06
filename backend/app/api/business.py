@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..config import settings
 from ..database import get_db
 from ..models import (
     Account,
@@ -29,7 +30,7 @@ from ..schemas import (
     ReceivableItemIn,
 )
 from ..services import tax_service
-from ..services import audit_service
+from ..services import audit_service, evidence_service
 from ..services.report_service import get_dashboard
 from ..services.voucher_service import calc_depreciation
 from .deps import get_current_tenant, require_roles, verify_tenant
@@ -689,6 +690,19 @@ async def close_period(
         p = AccountingPeriod(tenant_id=tenant_id, period=period, status="open")
         db.add(p)
         await db.flush()
+
+    if settings.require_evidence_on_close:
+        comp = await evidence_service.completeness(db, tenant_id, period)
+        if comp["unresolved_count"]:
+            names = "、".join(
+                item["voucher_no"] for item in comp["unresolved"][:5]
+            )
+            more = "等" if comp["unresolved_count"] > 5 else ""
+            raise HTTPException(
+                400,
+                f"本期还有 {comp['unresolved_count']} 张凭证缺少记账依据"
+                f"（{names}{more}），请补传发票/回单等依据，或登记暂缺原因后再结账",
+            )
 
     # 自动生成损益结转凭证
     accounts = {

@@ -230,12 +230,19 @@ class AgentChatIn(BaseModel):
 class AgentChatOut(BaseModel):
     conversation_id: str
     messages: list[dict[str, Any]]
+    created_voucher_ids: list[str] = []
 
 
 class AgentConfirmIn(BaseModel):
     conversation_id: str
     message_id: str
     confirm: bool = True
+    document_ids: list[str] = []
+    exception_reason: str | None = None
+
+
+class EvidenceExceptionIn(BaseModel):
+    reason: str = Field(min_length=2, max_length=300)
 
 
 # ---------- 认证 ----------

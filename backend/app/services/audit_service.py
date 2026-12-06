@@ -12,6 +12,11 @@ _ACTION_LABELS = {
     "delete": "删除",
     "update": "修改",
     "attach": "上传附件",
+    "detach": "解除关联",
+    "evidence_exception": "登记暂缺依据",
+    "evidence_clear": "撤销暂缺依据",
+    "archive": "档案归档",
+    "verify": "档案校验",
 }
 
 _TARGET_LABELS = {
@@ -21,6 +26,9 @@ _TARGET_LABELS = {
     "accrual": "计提",
     "receivable": "往来款",
     "user": "操作员",
+    "document": "单据",
+    "bank": "银行流水",
+    "archive": "凭证档案",
 }
 
 

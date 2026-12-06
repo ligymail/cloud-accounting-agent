@@ -370,3 +370,18 @@ input:focus, select:focus { border-color: var(--cyan); }
 .empty { text-align: center; color: var(--text-3); padding: 40px 0; font-size: 13px; }
 .bar-track { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; flex: 1; }
 .bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--brand), var(--cyan)); }
+
+/* 凭证依据 */
+.cc-evidence { margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px dashed var(--border); }
+.cc-evidence-title { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+.cc-evidence-tip { font-size: 11px; color: var(--text-3); line-height: 1.5; }
+.cc-evidence-docs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cc-evidence-chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--info-bg); color: var(--info); }
+.cc-evidence-actions { display: flex; gap: 8px; margin-top: 8px; }
+.cc-evidence-reason { width: 100%; margin-top: 8px; font-size: 12px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.cc-evidence-error { font-size: 11px; color: var(--danger); margin-top: 6px; }
+.evidence-badge { font-size: 11px; padding: 2px 7px; border-radius: 999px; }
+.evidence-badge.ok { background: var(--success-bg); color: var(--success); }
+.evidence-badge.warn { background: var(--warning-bg); color: var(--warning); }
+.evidence-badge.bad { background: var(--danger-bg); color: var(--danger); }
+.evidence-badge.muted { background: var(--surface-2); color: var(--text-3); }

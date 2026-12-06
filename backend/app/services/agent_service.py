@@ -16,10 +16,12 @@ from ..models import (
     AgentConversation,
     AgentMessage,
     Payroll,
+    SourceDocument,
     TaxRisk,
     Tenant,
     Voucher,
     VoucherEntry,
+    VoucherEvidenceException,
 )
 from ..seed import STANDARD_ACCOUNTS
 from .report_service import get_dashboard
@@ -1646,6 +1648,7 @@ async def _post_voucher(
     )
     db.add(voucher)
     await db.flush()
+    db.info.setdefault("created_voucher_ids", []).append(voucher.id)
 
     for line_no, item in enumerate(entries, 1):
         code, direction, value, entry_summary = item[0], item[1], item[2], item[3]
@@ -1693,6 +1696,8 @@ async def confirm_action(
     conversation_id: str,
     message_id: str,
     confirm: bool,
+    document_ids: list[str] | None = None,
+    exception_reason: str | None = None,
 ) -> dict:
     """确认或取消待记账操作；仅确认时才真正生成凭证。"""
     conversation = await db.get(AgentConversation, conversation_id)
@@ -1707,6 +1712,26 @@ async def confirm_action(
     action = payload.get("action") or {}
     if payload.get("status") != "pending":
         raise ValueError("该操作已处理，请勿重复确认")
+
+    doc_ids = list(dict.fromkeys(document_ids or []))
+    docs: list[SourceDocument] = []
+    if confirm and doc_ids:
+        docs = list(
+            (
+                await db.execute(
+                    select(SourceDocument).where(
+                        SourceDocument.tenant_id == tenant_id,
+                        SourceDocument.id.in_(doc_ids),
+                    )
+                )
+            ).scalars()
+        )
+        if len(docs) != len(doc_ids):
+            raise ValueError("部分依据不存在或不属于当前企业")
+        if any(d.voucher_id for d in docs):
+            raise ValueError("部分依据已关联其他凭证，请重新选择")
+    db.info["created_voucher_ids"] = []
+    created_ids: list[str] = []
 
     if confirm:
         kind = action.get("type")
@@ -2084,6 +2109,32 @@ async def confirm_action(
             )
         else:
             raise ValueError("不支持的记账类型")
+
+        created_ids = list(db.info.get("created_voucher_ids", []))
+        if docs and created_ids:
+            for doc in docs:
+                doc.voucher_id = created_ids[0]
+        if exception_reason:
+            reason = exception_reason.strip()
+            if len(reason) < 2:
+                raise ValueError("暂缺依据原因至少填写 2 个字")
+            if len(reason) > 300:
+                raise ValueError("暂缺依据原因不能超过 300 个字")
+            for voucher_id in created_ids:
+                db.add(
+                    VoucherEvidenceException(
+                        tenant_id=tenant_id,
+                        voucher_id=voucher_id,
+                        reason=reason,
+                    )
+                )
+        if created_ids and not docs and not exception_reason:
+            if settings.require_evidence_on_close:
+                replies.append(
+                    _text(
+                        "凭证已入账。请在「流水」打开凭证补传发票、回单等依据；月结前需补齐。"
+                    )
+                )
         payload["status"] = "confirmed"
     else:
         replies = [_text("已取消，本次未记账。")]
@@ -2101,7 +2152,11 @@ async def confirm_action(
         "content": message.content,
         "payload": payload,
     }
-    return {"conversation_id": conversation_id, "messages": [card, *saved]}
+    return {
+        "conversation_id": conversation_id,
+        "messages": [card, *saved],
+        "created_voucher_ids": created_ids,
+    }
 
 
 async def _generate_reply(

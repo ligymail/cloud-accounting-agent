@@ -10,9 +10,29 @@ const closeSub = inject('closeSub')
 
 const v = ref(null)
 const msg = ref('')
-const attachments = ref([])
+const evidence = ref(null)
 const uploading = ref(false)
 const fileInput = ref(null)
+const docType = ref('invoice')
+const docTypes = [
+  ['invoice', '发票'],
+  ['bank_slip', '银行回单'],
+  ['contract', '合同'],
+  ['receipt', '收据/回单'],
+  ['payroll', '工资表'],
+  ['tax_payment', '完税凭证'],
+  ['depreciation', '折旧/摊销表'],
+  ['other', '其他依据'],
+]
+const evidenceText = computed(() => {
+  const map = {
+    complete: ['依据齐全', 'ok'],
+    partial: ['部分缺失', 'warn'],
+    missing: ['缺依据', 'bad'],
+    exempt: ['免依据', 'muted'],
+  }
+  return map[evidence.value?.status] || ['', 'muted']
+})
 
 const statusText = computed(() => {
   const map = { pending: '待确认', confirmed: '已入账', reviewed: '已审核', reversed: '已红冲' }
@@ -26,7 +46,7 @@ async function load() {
   const id = subPayload.value?.id || subPayload.value
   if (!id) return
   v.value = await api.getVoucher(id)
-  attachments.value = await api.listAttachments(id)
+  evidence.value = await api.getVoucherEvidence(id)
 }
 
 async function onFile(ev) {
@@ -35,14 +55,34 @@ async function onFile(ev) {
   msg.value = ''
   uploading.value = true
   try {
-    await api.uploadAttachment(v.value.id, file)
-    attachments.value = await api.listAttachments(v.value.id)
-    msg.value = '附件已上传'
+    await api.uploadAttachment(v.value.id, file, docType.value)
+    evidence.value = await api.getVoucherEvidence(v.value.id)
+    msg.value = '依据已上传'
   } catch (e) {
     msg.value = e.message
   } finally {
     uploading.value = false
     ev.target.value = ''
+  }
+}
+
+async function markException() {
+  const reason = window.prompt('请输入暂缺依据的原因（例如：供应商月底补票）', '暂缺，月底前补')
+  if (!reason) return
+  try {
+    evidence.value = await api.setEvidenceException(v.value.id, reason)
+    msg.value = '已登记暂缺原因'
+  } catch (e) {
+    msg.value = e.message
+  }
+}
+
+async function clearException() {
+  try {
+    evidence.value = await api.clearEvidenceException(v.value.id)
+    msg.value = '已撤销暂缺登记'
+  } catch (e) {
+    msg.value = e.message
   }
 }
 
@@ -122,15 +162,47 @@ onMounted(load)
         <div class="balance-ok">✓ 借贷平衡 · 合计 {{ fmt(debit) }}</div>
       </div>
 
-      <div class="section-title">附件 <span class="more" @click="fileInput?.click()">{{ uploading ? '上传中…' : '＋ 上传' }}</span></div>
-      <input ref="fileInput" type="file" accept="image/*,.pdf" style="display: none" @change="onFile" />
-      <div v-if="attachments.length" class="card" style="padding: 8px 14px">
-        <div v-for="a in attachments" :key="a.id" class="row-kv">
-          <a :href="a.file_url" target="_blank" style="color: var(--cyan)">{{ a.filename || '附件' }}</a>
-          <span class="v" style="font-size: 11px; color: var(--text-3)">查看</span>
+      <div class="section-title">
+        记账依据
+        <span v-if="evidence" class="evidence-badge" :class="evidenceText[1]">{{ evidenceText[0] }}</span>
+        <span class="more" @click="fileInput?.click()">{{ uploading ? '上传中…' : '＋ 上传' }}</span>
+      </div>
+      <input ref="fileInput" type="file" accept="image/*,.pdf,.xml" style="display: none" @change="onFile" />
+      <div class="card" style="padding: 12px 14px">
+        <div v-if="evidence?.status === 'exempt'" style="font-size: 12px; color: var(--text-2)">
+          免依据：{{ evidence.reason }}
+        </div>
+        <template v-else>
+          <div v-if="evidence?.required?.length" style="font-size: 12px; color: var(--text-2); margin-bottom: 6px">
+            需要：{{ evidence.required.join('、') }}
+          </div>
+          <div v-if="evidence?.missing?.length" style="font-size: 12px; color: var(--warning); margin-bottom: 8px">
+            还缺：{{ evidence.missing.join('、') }}
+          </div>
+        </template>
+        <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 8px">
+          <select v-model="docType" style="flex: 1; min-width: 0">
+            <option v-for="[val, label] in docTypes" :key="val" :value="val">{{ label }}</option>
+          </select>
+          <button class="btn btn-soft btn-sm" @click="fileInput?.click()">上传文件</button>
+        </div>
+        <div v-if="evidence?.documents?.length">
+          <div v-for="d in evidence.documents" :key="d.id" class="row-kv">
+            <a :href="d.file_url" target="_blank" style="color: var(--cyan)">
+              {{ d.type_label }} · {{ d.filename || '已上传' }}
+            </a>
+            <span class="v" style="font-size: 11px; color: var(--text-3)">查看</span>
+          </div>
+        </div>
+        <div v-else style="font-size: 12px; color: var(--text-3)">暂无依据，可上传发票、银行回单或合同</div>
+        <div v-if="evidence?.exception" style="margin-top: 8px; font-size: 12px; color: var(--warning)">
+          已登记暂缺：{{ evidence.exception.reason }}
+          <span class="more" style="margin-left: 6px" @click="clearException">撤销</span>
+        </div>
+        <div v-else style="margin-top: 8px">
+          <span class="more" @click="markException">暂缺依据？登记原因</span>
         </div>
       </div>
-      <div v-else class="card" style="padding: 12px 14px; color: var(--text-3); font-size: 12px">暂无附件，可上传发票或银行回单</div>
 
       <div v-if="msg" class="card" style="padding: 14px; text-align: center; color: var(--cyan); margin-top: 12px">{{ msg }}</div>
 
@@ -140,7 +212,17 @@ onMounted(load)
         <button v-else class="btn btn-ghost" style="flex: 1" @click="unreview">反审核</button>
         <button class="btn btn-ghost" style="flex: 1" @click="reverse">红字冲销</button>
       </div>
-      <button v-if="v.status !== 'reversed'" class="btn btn-ghost" style="margin-top: 10px; color: var(--danger)" @click="remove">删除凭证</button>
+      <button
+        v-if="v.status === 'draft' || v.status === 'pending'"
+        class="btn btn-ghost"
+        style="margin-top: 10px; color: var(--danger)"
+        @click="remove"
+      >
+        删除凭证
+      </button>
+      <div v-else style="margin-top: 10px; font-size: 12px; color: var(--text-3); text-align: center">
+        已入账凭证不可删除，如需更正请使用「红字冲销」
+      </div>
     </template>
     <div v-else class="empty">凭证不存在</div>
   </div>

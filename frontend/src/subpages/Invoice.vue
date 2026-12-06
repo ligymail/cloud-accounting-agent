@@ -6,11 +6,16 @@ import { fmt, todayStr } from '../utils'
 
 const tenantId = inject('tenantId')
 const docs = ref([])
+const duplicates = ref({ duplicate_count: 0, groups: [] })
 const seg = ref('input')
 const showForm = ref(false)
 const form = ref({ invoice_no: '', amount: '', tax_amount: '', seller: '', issue_date: todayStr() })
 const msg = ref('')
 const submitting = ref(false)
+const matchDoc = ref('')
+const candidates = ref([])
+const matchLoading = ref(false)
+const linking = ref('')
 
 const list = computed(() => docs.value.filter((d) => d.type === 'invoice'))
 
@@ -18,7 +23,12 @@ const pending = computed(() => list.value.filter((d) => d.verify_status === 'unv
 const verified = computed(() => list.value.filter((d) => d.verify_status === 'verified').length)
 
 async function load() {
-  docs.value = await api.listDocuments(tenantId.value)
+  const [items, dup] = await Promise.all([
+    api.listDocuments(tenantId.value),
+    api.duplicateDocuments(tenantId.value),
+  ])
+  docs.value = items
+  duplicates.value = dup
 }
 
 async function submit() {
@@ -48,6 +58,53 @@ async function submit() {
   }
 }
 
+async function toggleMatch(d) {
+  msg.value = ''
+  if (matchDoc.value === d.id) {
+    matchDoc.value = ''
+    candidates.value = []
+    return
+  }
+  matchDoc.value = d.id
+  candidates.value = []
+  matchLoading.value = true
+  try {
+    const res = await api.documentMatchCandidates(tenantId.value, d.id)
+    candidates.value = res.candidates || []
+  } catch (e) {
+    msg.value = e.message
+  } finally {
+    matchLoading.value = false
+  }
+}
+
+async function link(d, c) {
+  msg.value = ''
+  linking.value = c.voucher_id
+  try {
+    await api.linkDocument(tenantId.value, d.id, c.voucher_id)
+    msg.value = `已关联到凭证 ${c.voucher_no}`
+    matchDoc.value = ''
+    candidates.value = []
+    await load()
+  } catch (e) {
+    msg.value = e.message
+  } finally {
+    linking.value = ''
+  }
+}
+
+async function unlink(d) {
+  msg.value = ''
+  try {
+    await api.unlinkDocument(tenantId.value, d.id)
+    msg.value = '已解除依据关联'
+    await load()
+  } catch (e) {
+    msg.value = e.message
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -65,7 +122,18 @@ onMounted(load)
     <div class="stat-strip" style="margin-bottom: 14px">
       <div class="st"><div class="n" style="color: var(--warning)">{{ pending }}</div><div class="l">待勾选</div></div>
       <div class="st"><div class="n">{{ verified }}</div><div class="l">已勾选</div></div>
-      <div class="st"><div class="n" style="color: var(--danger)">0</div><div class="l">待转出</div></div>
+      <div class="st"><div class="n" style="color: var(--danger)">{{ duplicates.duplicate_count }}</div><div class="l">重复发票</div></div>
+    </div>
+
+    <div v-if="duplicates.duplicate_count" class="card" style="padding: 12px 14px; margin-bottom: 12px">
+      <div style="font-weight: 600; color: var(--warning); font-size: 13px">
+        发现 {{ duplicates.duplicate_count }} 组重复发票
+      </div>
+      <div v-for="g in duplicates.groups" :key="g.invoice_no" class="row-kv" style="margin-top: 6px">
+        <span style="font-size: 12px">{{ g.invoice_no }}</span>
+        <span class="v" style="font-size: 12px; color: var(--danger)">{{ g.count }} 张</span>
+      </div>
+      <div style="font-size: 11px; color: var(--text-3); margin-top: 6px">同一发票号被多次登记，请核对后作废重复单据。</div>
     </div>
 
     <div v-if="showForm" class="card" style="padding: 14px; margin-bottom: 14px">
@@ -80,6 +148,8 @@ onMounted(load)
       <button class="btn btn-primary" :disabled="submitting" @click="submit">{{ submitting ? '保存中…' : '保存发票' }}</button>
     </div>
 
+    <div v-if="msg" class="card" style="padding: 10px 14px; margin-bottom: 12px; color: var(--cyan); font-size: 13px">{{ msg }}</div>
+
     <template v-if="list.length">
       <div v-for="d in list" :key="d.id" class="inv">
         <div class="i-top">
@@ -89,6 +159,43 @@ onMounted(load)
         </div>
         <div class="i-no">{{ d.invoice_no }} · 税额 {{ fmt(d.tax_amount) }}</div>
         <div class="i-mid"><span>{{ d.issue_date }}</span><span class="i-amt">{{ fmt(d.amount) }}</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px">
+          <span style="font-size: 11px; color: var(--text-3)">
+            {{ d.voucher_no ? `已关联凭证 ${d.voucher_no}` : '未关联记账凭证' }}
+          </span>
+          <div style="display: flex; gap: 8px">
+            <span v-if="d.voucher_id" class="tag" style="cursor: pointer" @click="unlink(d)">解除关联</span>
+            <span class="tag info" style="cursor: pointer" @click="toggleMatch(d)">
+              {{ matchDoc === d.id ? '收起' : '匹配凭证' }}
+            </span>
+          </div>
+        </div>
+
+        <div v-if="matchDoc === d.id" class="card" style="padding: 10px; margin-top: 8px; background: var(--surface-2)">
+          <div v-if="matchLoading" style="font-size: 12px; color: var(--text-3)">正在匹配…</div>
+          <template v-else-if="candidates.length">
+            <div
+              v-for="c in candidates"
+              :key="c.voucher_id"
+              style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border)"
+            >
+              <div>
+                <div style="font-size: 12px">{{ c.voucher_no }} · {{ c.summary }}</div>
+                <div style="font-size: 11px; color: var(--text-3)">
+                  {{ c.voucher_date }} · {{ fmt(c.amount) }} · {{ c.reasons.join('、') }}
+                </div>
+              </div>
+              <button
+                class="btn btn-primary btn-sm"
+                :disabled="linking === c.voucher_id || c.already_linked"
+                @click="link(d, c)"
+              >
+                {{ c.already_linked ? '已关联' : linking === c.voucher_id ? '关联中…' : '关联' }}
+              </button>
+            </div>
+          </template>
+          <div v-else style="font-size: 12px; color: var(--text-3)">没有找到金额或对方单位匹配的凭证</div>
+        </div>
       </div>
     </template>
     <div v-else class="empty">暂无发票记录</div>

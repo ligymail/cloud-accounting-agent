@@ -28,8 +28,13 @@ const menus = [
 ]
 
 const PRO_KEYS = ['accounts', 'balances', 'ledger', 'periods']
+const isOwner = (localStorage.getItem('user_role') || 'owner') === 'owner'
 const visibleMenus = computed(() =>
-  uiMode.value === 'boss' ? menus.filter((m) => !PRO_KEYS.includes(m.key)) : menus
+  menus.filter(
+    (m) =>
+      (uiMode.value !== 'boss' || !PRO_KEYS.includes(m.key)) &&
+      (m.key !== 'logs' || isOwner)
+  )
 )
 
 function toggleMode() {

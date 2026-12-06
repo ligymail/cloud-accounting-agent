@@ -25,6 +25,9 @@ const cameraRef = ref(null)
 const attachOpen = ref(false)
 const scrollRef = ref(null)
 const conversationId = ref(localStorage.getItem('agent_conv_' + tenantId.value) || '')
+const evidenceMap = ref({})
+const evidenceInput = ref(null)
+const evidenceTarget = ref(null)
 
 const SCENES = [
   {
@@ -260,16 +263,20 @@ async function onInvoiceFile(e) {
 async function confirmAction(m, ok) {
   if (acting.value || !m.id) return
   acting.value = true
+  const ev = evidenceMap.value[m.id] || { docs: [], reason: '' }
   try {
     const r = await api.confirmAgentAction({
       conversation_id: conversationId.value,
       message_id: m.id,
       confirm: ok,
+      document_ids: ok ? ev.docs.map((d) => d.id) : [],
+      exception_reason: ok ? ev.reason || undefined : undefined,
     })
     const idx = messages.value.findIndex((x) => x.id === m.id)
     const updated = (r.messages || []).find((x) => x.id === m.id)
     if (idx >= 0 && updated) messages.value[idx] = updated
     for (const x of (r.messages || []).filter((x) => x.id !== m.id)) messages.value.push(x)
+    delete evidenceMap.value[m.id]
     try {
       const vs = await api.listVouchers(tenantId.value)
       autoCount.value = vs.filter((v) => v.status === 'confirmed').length
@@ -287,6 +294,41 @@ async function confirmAction(m, ok) {
     acting.value = false
     scroll()
   }
+}
+
+function evState(id) {
+  if (!evidenceMap.value[id]) {
+    evidenceMap.value[id] = { docs: [], reason: '', uploading: false, error: '' }
+  }
+  return evidenceMap.value[id]
+}
+
+function pickEvidence(m) {
+  evidenceTarget.value = m
+  evidenceInput.value?.click()
+}
+
+async function onEvidenceFile(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  const m = evidenceTarget.value
+  if (!file || !m) return
+  const st = evState(m.id)
+  st.uploading = true
+  st.error = ''
+  try {
+    const doc = await api.uploadEvidence(file)
+    st.docs.push(doc)
+  } catch (err) {
+    st.error = err.message
+  } finally {
+    st.uploading = false
+  }
+}
+
+function markNoEvidence(m) {
+  const st = evState(m.id)
+  if (!st.reason) st.reason = '暂缺，月底前补'
 }
 
 function scroll() {
@@ -388,6 +430,28 @@ onMounted(async () => {
                 <div class="ccv-total">合计 <b>¥{{ v.total }}</b></div>
               </div>
             </details>
+            <div v-if="m.payload.status === 'pending'" class="cc-evidence">
+              <div class="cc-evidence-title">记账依据</div>
+              <div class="cc-evidence-tip">有发票、回单或合同请上传；也可先记，月结前补齐。</div>
+              <div v-if="evidenceMap[m.id]?.docs?.length" class="cc-evidence-docs">
+                <span v-for="(d, di) in evidenceMap[m.id].docs" :key="di" class="cc-evidence-chip">
+                  {{ d.type_label }} · {{ d.filename || '已上传' }}
+                </span>
+              </div>
+              <div class="cc-evidence-actions">
+                <button class="btn btn-soft btn-sm" @click="pickEvidence(m)">
+                  {{ evidenceMap[m.id]?.uploading ? '上传中…' : '＋ 上传依据' }}
+                </button>
+                <button class="btn btn-ghost btn-sm" @click="markNoEvidence(m)">暂缺依据</button>
+              </div>
+              <input
+                v-if="evidenceMap[m.id]?.reason"
+                v-model="evidenceMap[m.id].reason"
+                class="cc-evidence-reason"
+                placeholder="说明暂缺原因，例如：供应商月底补票"
+              />
+              <div v-if="evidenceMap[m.id]?.error" class="cc-evidence-error">{{ evidenceMap[m.id].error }}</div>
+            </div>
             <div v-if="m.payload.status === 'pending'" class="cc-actions">
               <div class="btn btn-primary btn-sm" style="flex: 1" @click="confirmAction(m, true)">
                 {{ acting ? '处理中…' : '确认记账' }}
@@ -418,6 +482,13 @@ onMounted(async () => {
         accept=".xml,.pdf,application/xml,application/pdf"
         style="display: none"
         @change="onInvoiceFile"
+      />
+      <input
+        ref="evidenceInput"
+        type="file"
+        accept=".png,.jpg,.jpeg,.webp,.pdf,.xml"
+        style="display: none"
+        @change="onEvidenceFile"
       />
       <input
         ref="albumRef"

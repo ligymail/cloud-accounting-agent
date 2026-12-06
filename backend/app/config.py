@@ -32,6 +32,8 @@ class Settings(BaseSettings):
 
     # 演示数据接口（仅开发/测试使用；生产环境设为 false）
     enable_demo_endpoint: bool = True
+    # 月结前是否强制要求凭证依据完整（生产环境建议 true）
+    require_evidence_on_close: bool = False
 
     class Config:
         env_file = ".env"

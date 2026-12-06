@@ -242,25 +242,28 @@ async def account_balances(
 async def list_audit_logs(
     tenant_id: str,
     limit: int = 100,
-    _: str = Depends(verify_tenant),
+    action: str | None = None,
+    target_type: str | None = None,
+    token_tid: str = Depends(require_roles("owner")),
     db: AsyncSession = Depends(get_db),
 ):
-    """操作日志（最近 N 条）。"""
-    rows = list(
-        (
-            await db.execute(
-                select(AuditLog)
-                .where(AuditLog.tenant_id == tenant_id)
-                .order_by(AuditLog.created_at.desc())
-                .limit(min(limit, 300))
-            )
-        ).scalars()
-    )
+    """操作日志（仅管理员可查看，支持按动作/对象筛选）。"""
+    if token_tid != tenant_id:
+        raise HTTPException(403, "无权访问该企业数据")
+    stmt = select(AuditLog).where(AuditLog.tenant_id == tenant_id)
+    if action:
+        stmt = stmt.where(AuditLog.action == action)
+    if target_type:
+        stmt = stmt.where(AuditLog.target_type == target_type)
+    stmt = stmt.order_by(AuditLog.created_at.desc()).limit(min(limit, 300))
+    rows = list((await db.execute(stmt)).scalars())
     return [
         {
             "id": r.id,
             "action": audit_service.action_label(r.action),
+            "action_code": r.action,
             "target_type": audit_service.target_label(r.target_type),
+            "target_type_code": r.target_type,
             "target_id": r.target_id,
             "detail": r.detail,
             "created_at": r.created_at.isoformat() if r.created_at else None,

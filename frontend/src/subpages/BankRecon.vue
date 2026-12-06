@@ -15,6 +15,11 @@ const loading = ref(false)
 const posting = ref('')
 const showForm = ref(false)
 const form = ref({ trans_date: todayStr(), direction: 'income', amount: '', counterparty: '', summary: '' })
+const autoMatching = ref(false)
+const matchTxn = ref('')
+const candidates = ref([])
+const matchLoading = ref(false)
+const linking = ref('')
 
 const accountName = (code) => {
   const a = accounts.value.find((x) => x.code === code)
@@ -85,12 +90,76 @@ async function submit() {
   }
 }
 
+async function autoMatch() {
+  msg.value = ''
+  autoMatching.value = true
+  try {
+    const res = await api.autoMatchBank(tenantId.value, period.value)
+    msg.value = `自动匹配 ${res.matched_count} 笔${res.skipped.length ? `，${res.skipped.length} 笔需手工处理` : ''}`
+    await load()
+  } catch (e) {
+    msg.value = e.message
+  } finally {
+    autoMatching.value = false
+  }
+}
+
+async function toggleMatch(t) {
+  msg.value = ''
+  if (matchTxn.value === t.id) {
+    matchTxn.value = ''
+    candidates.value = []
+    return
+  }
+  matchTxn.value = t.id
+  candidates.value = []
+  matchLoading.value = true
+  try {
+    const res = await api.bankMatchCandidates(tenantId.value, t.id)
+    candidates.value = res.candidates || []
+  } catch (e) {
+    msg.value = e.message
+  } finally {
+    matchLoading.value = false
+  }
+}
+
+async function match(t, c) {
+  msg.value = ''
+  linking.value = c.voucher_id
+  try {
+    await api.matchBankTransaction(tenantId.value, t.id, c.voucher_id)
+    msg.value = `已匹配凭证 ${c.voucher_no}`
+    matchTxn.value = ''
+    candidates.value = []
+    await load()
+  } catch (e) {
+    msg.value = e.message
+  } finally {
+    linking.value = ''
+  }
+}
+
+async function unmatch(t) {
+  msg.value = ''
+  try {
+    await api.unmatchBankTransaction(tenantId.value, t.id)
+    msg.value = '已取消匹配'
+    await load()
+  } catch (e) {
+    msg.value = e.message
+  }
+}
+
 onMounted(load)
 </script>
 
 <template>
   <div>
     <SubHeader title="银行对账">
+      <span class="tag info" style="cursor: pointer; margin-right: 8px" @click="autoMatch">
+        {{ autoMatching ? '匹配中…' : '自动匹配' }}
+      </span>
       <span class="tag info" style="cursor: pointer" @click="showForm = !showForm">＋ 录入流水</span>
     </SubHeader>
 
@@ -130,20 +199,53 @@ onMounted(load)
         </div>
         <div style="font-size: 12px; color: var(--text-3); margin-top: 4px">
           {{ t.trans_date }} · {{ t.summary || '无摘要' }} ·
-          <span :style="t.status === 'posted' ? 'color: var(--success)' : 'color: var(--warning)'">
-            {{ t.status === 'posted' ? '已入账' : '待对账' }}
+          <span :style="t.status === 'posted' ? 'color: var(--success)' : t.status === 'matched' ? 'color: var(--cyan)' : 'color: var(--warning)'">
+            {{ t.status === 'posted' ? '已入账' : t.status === 'matched' ? '已匹配凭证' : '待对账' }}
           </span>
         </div>
-        <div v-if="t.status !== 'posted'" style="display: flex; gap: 8px; margin-top: 10px; align-items: center">
-          <select v-model="selected[t.id]" style="flex: 1">
+        <div v-if="t.status === 'matched'" style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px">
+          <span style="font-size: 12px; color: var(--text-3)">匹配凭证：{{ t.voucher_no || '—' }}</span>
+          <span class="tag" style="cursor: pointer" @click="unmatch(t)">取消匹配</span>
+        </div>
+        <div v-else-if="t.status !== 'posted'" style="display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap">
+          <select v-model="selected[t.id]" style="flex: 1; min-width: 140px">
             <option v-for="a in accounts" :key="a.id" :value="a.code">{{ a.code }} {{ a.name }}</option>
           </select>
           <button class="btn btn-primary btn-sm" :disabled="posting === t.id" @click="post(t)">
             {{ posting === t.id ? '生成中…' : '生成凭证' }}
           </button>
+          <button class="btn btn-ghost btn-sm" @click="toggleMatch(t)">
+            {{ matchTxn === t.id ? '收起' : '匹配已有凭证' }}
+          </button>
         </div>
         <div v-else style="font-size: 12px; color: var(--text-3); margin-top: 6px">
           对账科目：{{ accountName(selected[t.id]) }}
+        </div>
+
+        <div v-if="matchTxn === t.id" class="card" style="padding: 10px; margin-top: 8px; background: var(--surface-2)">
+          <div v-if="matchLoading" style="font-size: 12px; color: var(--text-3)">正在匹配…</div>
+          <template v-else-if="candidates.length">
+            <div
+              v-for="c in candidates"
+              :key="c.voucher_id"
+              style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border)"
+            >
+              <div>
+                <div style="font-size: 12px">{{ c.voucher_no }} · {{ c.summary }}</div>
+                <div style="font-size: 11px; color: var(--text-3)">
+                  {{ c.voucher_date }} · {{ fmt(c.amount) }} · {{ c.reasons.join('、') }}
+                </div>
+              </div>
+              <button
+                class="btn btn-primary btn-sm"
+                :disabled="linking === c.voucher_id"
+                @click="match(t, c)"
+              >
+                {{ linking === c.voucher_id ? '匹配中…' : '匹配' }}
+              </button>
+            </div>
+          </template>
+          <div v-else style="font-size: 12px; color: var(--text-3)">没有找到金额一致的凭证，可直接生成新凭证</div>
         </div>
       </div>
     </template>

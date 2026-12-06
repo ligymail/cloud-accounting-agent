@@ -32,6 +32,8 @@ async def agent_confirm(
             payload.conversation_id,
             payload.message_id,
             payload.confirm,
+            document_ids=payload.document_ids,
+            exception_reason=payload.exception_reason,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc))

@@ -41,6 +41,24 @@ export const api = {
     if (conversationId) fd.append('conversation_id', conversationId)
     return requestForm('/documents/import-invoice', fd)
   },
+  // 上传记账依据（发票/回单/合同等），返回单据 ID
+  uploadEvidence: (file, docType = 'other', note = '') => {
+    const fd = new FormData()
+    fd.append('file', file)
+    fd.append('doc_type', docType)
+    if (note) fd.append('note', note)
+    return requestForm('/documents/evidence', fd)
+  },
+  getVoucherEvidence: (id) => request(`/vouchers/${id}/evidence`),
+  setEvidenceException: (id, reason) =>
+    request(`/vouchers/${id}/evidence/exception`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  clearEvidenceException: (id) =>
+    request(`/vouchers/${id}/evidence/exception`, { method: 'DELETE' }),
+  evidenceCompleteness: (tid, period) =>
+    request(`/tenants/${tid}/evidence/completeness?period=${period}`),
   // 对话记账确认/取消
   confirmAgentAction: (data) =>
     request('/agent/confirm', { method: 'POST', body: JSON.stringify(data) }),
@@ -53,7 +71,16 @@ export const api = {
   listAccounts: (tid) => request(`/tenants/${tid}/accounts`),
   accountBalances: (tid, period) =>
     request(`/tenants/${tid}/account-balances?period=${period}`),
-  listAuditLogs: (tid) => request(`/tenants/${tid}/audit-logs`),
+  listAuditLogs: (tid, params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v)
+    ).toString()
+    return request(`/tenants/${tid}/audit-logs${qs ? `?${qs}` : ''}`)
+  },
+  listArchives: (tid) => request(`/tenants/${tid}/archives`),
+  verifyArchives: (tid) => request(`/tenants/${tid}/archives/verify`),
+  rebuildArchives: (tid) =>
+    request(`/tenants/${tid}/archives/rebuild`, { method: 'POST' }),
   listUsers: (tid) => request(`/tenants/${tid}/users`),
   createUser: (tid, data) =>
     request(`/tenants/${tid}/users`, { method: 'POST', body: JSON.stringify(data) }),
@@ -77,16 +104,42 @@ export const api = {
   reverseVoucher: (id) => request(`/vouchers/${id}/reverse`, { method: 'POST' }),
   deleteVoucher: (id) => request(`/vouchers/${id}`, { method: 'DELETE' }),
   listAttachments: (id) => request(`/vouchers/${id}/attachments`),
-  uploadAttachment: (id, file) => {
+  uploadAttachment: (id, file, docType = 'other') => {
     const fd = new FormData()
     fd.append('file', file)
+    fd.append('doc_type', docType)
     return requestForm(`/vouchers/${id}/attachments`, fd)
   },
   // 原始凭证/流水
   listDocuments: (tid) => request(`/tenants/${tid}/documents`),
   createDocument: (data) => request('/documents', { method: 'POST', body: JSON.stringify(data) }),
+  documentMatchCandidates: (tid, id, period) =>
+    request(
+      `/tenants/${tid}/documents/${id}/match-candidates${period ? `?period=${period}` : ''}`
+    ),
+  linkDocument: (tid, id, voucherId) =>
+    request(`/tenants/${tid}/documents/${id}/link`, {
+      method: 'POST',
+      body: JSON.stringify({ voucher_id: voucherId }),
+    }),
+  unlinkDocument: (tid, id) =>
+    request(`/tenants/${tid}/documents/${id}/link`, { method: 'DELETE' }),
+  duplicateDocuments: (tid) => request(`/tenants/${tid}/documents/duplicates`),
+  missingInvoices: (tid, period) =>
+    request(`/tenants/${tid}/evidence/missing-invoices?period=${period}`),
   listTransactions: (tid, period) =>
     request(`/tenants/${tid}/bank/transactions${period ? `?period=${period}` : ''}`),
+  bankMatchCandidates: (tid, id) =>
+    request(`/tenants/${tid}/bank/transactions/${id}/match-candidates`),
+  matchBankTransaction: (tid, id, voucherId) =>
+    request(`/tenants/${tid}/bank/transactions/${id}/match`, {
+      method: 'POST',
+      body: JSON.stringify({ voucher_id: voucherId }),
+    }),
+  unmatchBankTransaction: (tid, id) =>
+    request(`/tenants/${tid}/bank/transactions/${id}/match`, { method: 'DELETE' }),
+  autoMatchBank: (tid, period) =>
+    request(`/tenants/${tid}/bank/auto-match?period=${period}`, { method: 'POST' }),
   // 员工/工资/资产/往来/税务
   listEmployees: (tid) => request(`/tenants/${tid}/employees`),
   createEmployee: (tid, data) =>

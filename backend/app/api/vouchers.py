@@ -3,22 +3,29 @@ import os
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy import case, delete, func, select
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ..database import get_db
-from ..models import AccountingPeriod, Account, SourceDocument, Voucher, VoucherEntry
-from ..schemas import VoucherCreate
-from ..services import audit_service
+from ..models import (
+    AccountingPeriod,
+    Account,
+    SourceDocument,
+    Voucher,
+    VoucherEntry,
+    VoucherEvidenceException,
+)
+from ..schemas import EvidenceExceptionIn, VoucherCreate
+from ..services import archive_service, audit_service, evidence_service
 from ..services.voucher_service import validate_balance
 from .deps import get_current_tenant, require_roles, verify_tenant
 
 router = APIRouter(tags=["vouchers"])
 
 _UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
-_ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf"}
+_ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".xml"}
 
 
 def _voucher_dict(v: Voucher) -> dict:
@@ -133,7 +140,11 @@ async def create_voucher(
         detail=f"{voucher.voucher_no} {voucher.summary or ''}".strip(),
     )
     await db.commit()
-    return await _load_voucher(db, voucher.id)
+    loaded = await _load_voucher(db, voucher.id)
+    if loaded.status == "confirmed":
+        await archive_service.ensure_archived(db, token_tid, loaded)
+        await db.commit()
+    return loaded
 
 
 @router.get("/tenants/{tenant_id}/vouchers")
@@ -147,7 +158,41 @@ async def list_vouchers(
         .order_by(Voucher.voucher_date.desc(), Voucher.voucher_no.desc())
     )
     vouchers = list((await db.execute(stmt)).scalars().all())
-    return [_voucher_dict(v) for v in vouchers]
+    ids = [v.id for v in vouchers]
+    docs_by_voucher: dict[str, list[SourceDocument]] = {}
+    exceptions: dict[str, VoucherEvidenceException] = {}
+    if ids:
+        docs = list(
+            (
+                await db.execute(
+                    select(SourceDocument).where(
+                        SourceDocument.tenant_id == tenant_id,
+                        SourceDocument.voucher_id.in_(ids),
+                    )
+                )
+            ).scalars()
+        )
+        for d in docs:
+            docs_by_voucher.setdefault(d.voucher_id, []).append(d)
+        rows = list(
+            (
+                await db.execute(
+                    select(VoucherEvidenceException).where(
+                        VoucherEvidenceException.voucher_id.in_(ids)
+                    )
+                )
+            ).scalars()
+        )
+        exceptions = {e.voucher_id: e for e in rows}
+    return [
+        {
+            **_voucher_dict(v),
+            "evidence": evidence_service.evaluate(
+                v, docs_by_voucher.get(v.id, []), exceptions.get(v.id)
+            ),
+        }
+        for v in vouchers
+    ]
 
 
 @router.get("/vouchers/{voucher_id}")
@@ -179,6 +224,7 @@ async def confirm_voucher(
     await audit_service.log(
         db, token_tid, "confirm", "voucher", v.id, detail=v.voucher_no
     )
+    await archive_service.ensure_archived(db, token_tid, v)
     await db.commit()
     return _voucher_dict(await _load_voucher(db, voucher_id))
 
@@ -208,6 +254,7 @@ async def review_voucher(
     await _ensure_period_open(db, token_tid, v.period)
     v.status = "reviewed"
     await audit_service.log(db, token_tid, "review", "voucher", v.id, detail=v.voucher_no)
+    await archive_service.ensure_archived(db, token_tid, v)
     await db.commit()
     return _voucher_dict(await _load_voucher(db, voucher_id))
 
@@ -284,8 +331,12 @@ async def reverse_voucher(
         v.id,
         detail=f"{v.voucher_no} → {red.voucher_no}",
     )
+    await archive_service.ensure_archived(db, token_tid, v)
     await db.commit()
-    return _voucher_dict(await _load_voucher(db, red.id))
+    red_loaded = await _load_voucher(db, red.id)
+    await archive_service.ensure_archived(db, token_tid, red_loaded)
+    await db.commit()
+    return _voucher_dict(red_loaded)
 
 
 @router.delete("/vouchers/{voucher_id}")
@@ -297,14 +348,28 @@ async def delete_voucher(
     v = await _load_voucher(db, voucher_id)
     if not v or v.tenant_id != token_tid:
         raise HTTPException(404, "凭证不存在")
+    if v.status not in ("draft", "pending"):
+        raise HTTPException(
+            400, "已入账凭证不能删除，请使用「红字冲销」保留完整账务痕迹"
+        )
     await _ensure_period_open(db, token_tid, v.period)
     period = v.period
     voucher_no = v.voucher_no
+    await db.execute(
+        update(SourceDocument)
+        .where(SourceDocument.voucher_id == v.id)
+        .values(voucher_id=None)
+    )
+    await db.execute(
+        delete(VoucherEvidenceException).where(
+            VoucherEvidenceException.voucher_id == v.id
+        )
+    )
     await db.execute(delete(VoucherEntry).where(VoucherEntry.voucher_id == v.id))
     await db.delete(v)
     await db.flush()
     await audit_service.log(db, token_tid, "delete", "voucher", voucher_id, detail=voucher_no)
-    # 删除后重排本期间凭证号，避免断号
+    # 仅当本期间剩余凭证都是草稿时才重排，避免改动已入账凭证号
     rest = list(
         (
             await db.execute(
@@ -314,9 +379,10 @@ async def delete_voucher(
             )
         ).scalars()
     )
-    base = f"记-{period.replace('-', '')}-"
-    for i, item in enumerate(rest, 1):
-        item.voucher_no = f"{base}{i:03d}"
+    if all(item.status in ("draft", "pending") for item in rest):
+        base = f"记-{period.replace('-', '')}-"
+        for i, item in enumerate(rest, 1):
+            item.voucher_no = f"{base}{i:03d}"
     await db.commit()
     return {"deleted": True}
 
@@ -325,10 +391,13 @@ async def delete_voucher(
 async def upload_attachment(
     voucher_id: str,
     file: UploadFile = File(...),
+    doc_type: str = Form("other"),
     token_tid: str = Depends(require_roles("owner", "accountant")),
     db: AsyncSession = Depends(get_db),
 ):
-    """上传凭证附件（发票/回单/合同等），保存到本地并关联凭证。"""
+    """上传凭证依据（发票/回单/合同等），保存到本地并关联凭证。"""
+    if doc_type not in evidence_service.DOC_TYPES:
+        raise HTTPException(400, "不支持的依据类型")
     v = await _load_voucher(db, voucher_id)
     if not v or v.tenant_id != token_tid:
         raise HTTPException(404, "凭证不存在")
@@ -345,7 +414,7 @@ async def upload_attachment(
     (_UPLOAD_DIR / stored).write_bytes(content)
     doc = SourceDocument(
         tenant_id=token_tid,
-        type="other",
+        type=doc_type,
         file_url=f"/uploads/{stored}",
         structured_data={"filename": file.filename},
         voucher_id=v.id,
@@ -390,6 +459,141 @@ def _attachment_dict(d: SourceDocument) -> dict:
         "filename": (d.structured_data or {}).get("filename"),
         "created_at": d.created_at.isoformat() if d.created_at else None,
     }
+
+
+@router.get("/vouchers/{voucher_id}/evidence")
+async def get_voucher_evidence(
+    voucher_id: str,
+    token_tid: str = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
+):
+    v = await _load_voucher(db, voucher_id)
+    if not v or v.tenant_id != token_tid:
+        raise HTTPException(404, "凭证不存在")
+    return await evidence_service.for_voucher(db, token_tid, v)
+
+
+@router.post("/vouchers/{voucher_id}/evidence/exception")
+async def set_evidence_exception(
+    voucher_id: str,
+    payload: EvidenceExceptionIn,
+    token_tid: str = Depends(require_roles("owner", "accountant")),
+    db: AsyncSession = Depends(get_db),
+):
+    v = await _load_voucher(db, voucher_id)
+    if not v or v.tenant_id != token_tid:
+        raise HTTPException(404, "凭证不存在")
+    await _ensure_period_open(db, token_tid, v.period)
+    existing = (
+        await db.execute(
+            select(VoucherEvidenceException).where(
+                VoucherEvidenceException.voucher_id == v.id
+            )
+        )
+    ).scalar_one_or_none()
+    reason = payload.reason.strip()
+    if existing:
+        existing.reason = reason
+    else:
+        db.add(
+            VoucherEvidenceException(
+                tenant_id=token_tid, voucher_id=v.id, reason=reason
+            )
+        )
+    await audit_service.log(
+        db,
+        token_tid,
+        "evidence_exception",
+        "voucher",
+        v.id,
+        detail=f"{v.voucher_no} 暂缺依据：{reason}",
+    )
+    await db.commit()
+    return await evidence_service.for_voucher(db, token_tid, v)
+
+
+@router.delete("/vouchers/{voucher_id}/evidence/exception")
+async def clear_evidence_exception(
+    voucher_id: str,
+    token_tid: str = Depends(require_roles("owner", "accountant")),
+    db: AsyncSession = Depends(get_db),
+):
+    v = await _load_voucher(db, voucher_id)
+    if not v or v.tenant_id != token_tid:
+        raise HTTPException(404, "凭证不存在")
+    await _ensure_period_open(db, token_tid, v.period)
+    await db.execute(
+        delete(VoucherEvidenceException).where(
+            VoucherEvidenceException.voucher_id == v.id
+        )
+    )
+    await audit_service.log(
+        db, token_tid, "evidence_clear", "voucher", v.id, detail=v.voucher_no
+    )
+    await db.commit()
+    return await evidence_service.for_voucher(db, token_tid, v)
+
+
+@router.get("/tenants/{tenant_id}/evidence/completeness")
+async def evidence_completeness(
+    tenant_id: str,
+    period: str | None = None,
+    _: str = Depends(verify_tenant),
+    db: AsyncSession = Depends(get_db),
+):
+    from datetime import date
+
+    return await evidence_service.completeness(
+        db, tenant_id, period or date.today().strftime("%Y-%m")
+    )
+
+
+# ---------- P2：凭证档案哈希链 ----------
+def _ensure_archive_tenant(tenant_id: str, token_tid: str) -> None:
+    if token_tid != tenant_id:
+        raise HTTPException(403, "无权访问该企业数据")
+
+
+@router.get("/tenants/{tenant_id}/archives")
+async def list_voucher_archives(
+    tenant_id: str,
+    token_tid: str = Depends(require_roles("owner", "accountant")),
+    db: AsyncSession = Depends(get_db),
+):
+    """已入账凭证的档案指纹列表。"""
+    _ensure_archive_tenant(tenant_id, token_tid)
+    return {"archives": await archive_service.list_archives(db, tenant_id)}
+
+
+@router.post("/tenants/{tenant_id}/archives/rebuild")
+async def rebuild_voucher_archives(
+    tenant_id: str,
+    token_tid: str = Depends(require_roles("owner", "accountant")),
+    db: AsyncSession = Depends(get_db),
+):
+    """为历史已入账凭证补充档案（幂等，不改写已有档案）。"""
+    _ensure_archive_tenant(tenant_id, token_tid)
+    result = await archive_service.rebuild(db, tenant_id)
+    await audit_service.log(
+        db,
+        tenant_id,
+        "archive",
+        "archive",
+        detail=f"补充凭证档案 {result['created']} 份",
+    )
+    await db.commit()
+    return result
+
+
+@router.get("/tenants/{tenant_id}/archives/verify")
+async def verify_voucher_archives(
+    tenant_id: str,
+    token_tid: str = Depends(require_roles("owner", "accountant")),
+    db: AsyncSession = Depends(get_db),
+):
+    """校验档案完整性：凭证指纹是否被篡改、哈希链是否连续。"""
+    _ensure_archive_tenant(tenant_id, token_tid)
+    return await archive_service.verify(db, tenant_id)
 
 
 async def _load_voucher(db: AsyncSession, voucher_id: str) -> Voucher | None:
