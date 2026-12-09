@@ -1,5 +1,5 @@
-import React from 'react'
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import React, { useEffect } from 'react'
+import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -150,7 +150,15 @@ function SubpageModal() {
 }
 
 function Root() {
-  const { authed, tab } = useApp()
+  const { authed, tab, bumpData } = useApp()
+
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') bumpData()
+    })
+    return () => listener.remove()
+  }, [bumpData])
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <StatusBar style="light" />

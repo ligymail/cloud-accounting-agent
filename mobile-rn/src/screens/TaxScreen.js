@@ -14,7 +14,7 @@ const TAX_NAMES = [
 ]
 
 export default function TaxScreen() {
-  const { tenantId, period, openSub } = useApp()
+  const { tenantId, period, openSub, dataVersion } = useApp()
   const [tax, setTax] = useState(null)
   const [risks, setRisks] = useState([])
 
@@ -30,7 +30,7 @@ export default function TaxScreen() {
     return () => {
       alive = false
     }
-  }, [tenantId, period])
+  }, [tenantId, period, dataVersion])
 
   return (
     <ScreenScroll>

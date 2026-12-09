@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Linking, Pressable, Text, View } from 'react-native'
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import * as DocumentPicker from 'expo-document-picker'
 import { api, filePart } from '../api'
+import { SERVER_BASE } from '../config'
 import { useApp } from '../store/AppContext'
 import {
   Btn,
@@ -52,10 +53,23 @@ const STATUS_TEXT = {
 }
 
 export default function VoucherDetailScreen({ payload }) {
-  const { dialog, closeSub } = useApp()
+  const { dialog, closeSub, bumpData } = useApp()
   const [v, setV] = useState(null)
   const [evidence, setEvidence] = useState(null)
   const [msg, setMsg] = useState('')
+  const [previewUrl, setPreviewUrl] = useState('')
+
+  function openDocument(d) {
+    if (!d?.file_url) return
+    const url = /^https?:\/\//i.test(d.file_url)
+      ? d.file_url
+      : `${SERVER_BASE}${d.file_url.startsWith('/') ? '' : '/'}${d.file_url}`
+    if (/\.(jpe?g|png|gif|webp|bmp)(\?|$)/i.test(url) || d.type === 'invoice') {
+      setPreviewUrl(url)
+    } else {
+      Linking.openURL(url).catch(() => setPreviewUrl(url))
+    }
+  }
   const [uploading, setUploading] = useState(false)
   const [docType, setDocType] = useState('invoice')
   const [loading, setLoading] = useState(true)
@@ -118,6 +132,7 @@ export default function VoucherDetailScreen({ payload }) {
       await api.uploadAttachment(v.id, filePart(res.assets[0], 'attachment'), docType)
       setEvidence(await api.getVoucherEvidence(v.id))
       setMsg('依据已上传')
+      bumpData()
     } catch (e) {
       setMsg(e.message)
     } finally {
@@ -135,6 +150,7 @@ export default function VoucherDetailScreen({ payload }) {
     try {
       setEvidence(await api.setEvidenceException(v.id, reason))
       setMsg('已登记暂缺原因')
+      bumpData()
     } catch (e) {
       setMsg(e.message)
     }
@@ -144,6 +160,7 @@ export default function VoucherDetailScreen({ payload }) {
     try {
       setEvidence(await api.clearEvidenceException(v.id))
       setMsg('已撤销暂缺登记')
+      bumpData()
     } catch (e) {
       setMsg(e.message)
     }
@@ -154,6 +171,7 @@ export default function VoucherDetailScreen({ payload }) {
     try {
       setV(await api.confirmVoucher(v.id))
       setMsg('已确认入账')
+      bumpData()
     } catch (e) {
       setMsg(e.message)
     }
@@ -164,6 +182,7 @@ export default function VoucherDetailScreen({ payload }) {
     try {
       setV(await api.reviewVoucher(v.id))
       setMsg('审核通过')
+      bumpData()
     } catch (e) {
       setMsg(e.message)
     }
@@ -174,6 +193,7 @@ export default function VoucherDetailScreen({ payload }) {
     try {
       setV(await api.unreviewVoucher(v.id))
       setMsg('已反审核')
+      bumpData()
     } catch (e) {
       setMsg(e.message)
     }
@@ -186,6 +206,7 @@ export default function VoucherDetailScreen({ payload }) {
     try {
       setV(await api.reverseVoucher(v.id))
       setMsg('已生成红字冲销凭证')
+      bumpData()
     } catch (e) {
       setMsg(e.message)
     }
@@ -196,6 +217,7 @@ export default function VoucherDetailScreen({ payload }) {
     if (!ok) return
     try {
       await api.deleteVoucher(v.id)
+      bumpData()
       closeSub()
     } catch (e) {
       setMsg(e.message)
@@ -205,7 +227,8 @@ export default function VoucherDetailScreen({ payload }) {
   const badgeStyle = EVIDENCE_STYLE[evidenceText[1]] || EVIDENCE_STYLE.muted
 
   return (
-    <ScreenScroll>
+    <View style={{ flex: 1 }}>
+      <ScreenScroll>
       <SubHeader
         title="凭证详情"
         right={
@@ -310,13 +333,17 @@ export default function VoucherDetailScreen({ payload }) {
               evidence.documents.map((d) => (
                 <Pressable
                   key={d.id}
-                  onPress={() => d.file_url && Linking.openURL(d.file_url).catch(() => {})}
+                  onPress={() => openDocument(d)}
                   style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}
                 >
                   <Text style={tx(13, C.cyan, '400', { flex: 1, paddingRight: 10 })} numberOfLines={1}>
-                    {d.type_label} · {d.filename || '已上传'}
+                    {d.type_label} · {d.filename || (d.file_url ? '已上传' : 'XML 导入，无图片')}
                   </Text>
-                  <Text style={tx(11, C.text3, '400')}>查看</Text>
+                  {d.file_url ? (
+                    <Text style={tx(11, C.text3, '400')}>查看</Text>
+                  ) : (
+                    <Text style={tx(11, C.text3, '400')}>无图片</Text>
+                  )}
                 </Pressable>
               ))
             ) : (
@@ -381,6 +408,19 @@ export default function VoucherDetailScreen({ payload }) {
       ) : (
         <Empty>凭证不存在</Empty>
       )}
-    </ScreenScroll>
+      </ScreenScroll>
+
+      {previewUrl ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', zIndex: 999, elevation: 999 }]}>
+          <Pressable
+            onPress={() => setPreviewUrl('')}
+            style={{ position: 'absolute', top: 54, right: 18, zIndex: 2, padding: 8 }}
+          >
+            <Text style={tx(15, '#fff', '600')}>关闭</Text>
+          </Pressable>
+          <Image source={{ uri: previewUrl }} style={{ flex: 1 }} resizeMode="contain" />
+        </View>
+      ) : null}
+    </View>
   )
 }

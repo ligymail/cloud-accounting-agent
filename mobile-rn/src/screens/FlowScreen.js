@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, RefreshControl, Text, View } from 'react-native'
 import { api } from '../api'
 import { useApp } from '../store/AppContext'
 import { Card, Empty, NavBar, ScreenScroll, Tag, tx } from '../components/ui'
@@ -8,8 +8,9 @@ import { C } from '../theme'
 import { fmt, fmtNum } from '../utils'
 
 export default function FlowScreen() {
-  const { tenantId, period, setPeriod, openSub } = useApp()
+  const { tenantId, period, setPeriod, openSub, dataVersion } = useApp()
   const [vouchers, setVouchers] = useState([])
+  const [refreshing, setRefreshing] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -17,7 +18,18 @@ export default function FlowScreen() {
     return () => {
       alive = false
     }
-  }, [tenantId])
+  }, [tenantId, dataVersion])
+
+  const onRefresh = async () => {
+    setRefreshing(true)
+    try {
+      setVouchers(await api.listVouchers(tenantId))
+    } catch (e) {
+      // 忽略刷新失败
+    } finally {
+      setRefreshing(false)
+    }
+  }
 
   const items = useMemo(
     () => vouchers.filter((v) => v.period === period),
@@ -62,7 +74,11 @@ export default function FlowScreen() {
   }
 
   return (
-    <ScreenScroll>
+    <ScreenScroll
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.cyan} />
+      }
+    >
       <NavBar title="流水" right={<Tag tone="info" onPress={() => openSub('emp-expense')}>员工汇总</Tag>} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginBottom: 12 }}>

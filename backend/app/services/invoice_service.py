@@ -492,7 +492,8 @@ async def book_prepared_invoice(
         seller=seller,
         buyer=buyer,
         verify_status="verified" if invoice.get("kind") == "xml" else "unverified",
-        structured_data=invoice,
+        file_url=invoice.get("_file_url"),
+        structured_data={**invoice, "filename": invoice.get("_filename")},
     )
     db.add(doc)
     await db.flush()

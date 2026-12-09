@@ -32,6 +32,7 @@ export function AppProvider({ children }) {
   const [uiMode, setUiModeState] = useState('boss')
   const [tab, setTab] = useState('home')
   const [sub, setSub] = useState(null)
+  const [dataVersion, setDataVersion] = useState(0)
   const [dialogState, setDialogState] = useState(null)
   const resolverRef = useRef(null)
 
@@ -131,6 +132,7 @@ export function AppProvider({ children }) {
 
   const openSub = useCallback((key, payload = null) => setSub({ key, payload }), [])
   const closeSub = useCallback(() => setSub(null), [])
+  const bumpData = useCallback(() => setDataVersion((v) => v + 1), [])
   const goTab = useCallback((key) => {
     setTab(key)
     setSub(null)
@@ -147,6 +149,7 @@ export function AppProvider({ children }) {
       uiMode,
       tab,
       sub,
+      dataVersion,
       dialog,
       finishLogin,
       logout,
@@ -156,6 +159,7 @@ export function AppProvider({ children }) {
       closeSub,
       goTab,
       setTab,
+      bumpData,
     }),
     [
       authed,
@@ -167,6 +171,7 @@ export function AppProvider({ children }) {
       uiMode,
       tab,
       sub,
+      dataVersion,
       dialog,
       finishLogin,
       logout,
@@ -175,6 +180,7 @@ export function AppProvider({ children }) {
       openSub,
       closeSub,
       goTab,
+      bumpData,
     ]
   )
 

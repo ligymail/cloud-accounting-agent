@@ -128,6 +128,23 @@ async def import_invoice_file(
     except InvoiceParseError as e:
         raise HTTPException(400, str(e))
 
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".xml"}:
+        ext = {
+            "image/jpeg": ".jpg",
+            "image/png": ".png",
+            "image/webp": ".webp",
+            "image/gif": ".gif",
+            "application/pdf": ".pdf",
+            "text/xml": ".xml",
+            "application/xml": ".xml",
+        }.get((file.content_type or "").lower(), ".jpg")
+    _UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    stored = f"{uuid.uuid4().hex}{ext}"
+    (_UPLOAD_DIR / stored).write_bytes(content)
+    preview["prepared"]["invoice"]["_file_url"] = f"/uploads/{stored}"
+    preview["prepared"]["invoice"]["_filename"] = file.filename or f"invoice{ext}"
+
     conversation = None
     if conversation_id:
         conversation = await db.get(AgentConversation, conversation_id)

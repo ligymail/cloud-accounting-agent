@@ -108,7 +108,7 @@ const WELCOME = {
 const isProfessionalRow = (label) => ['分录', '借', '贷', '借方合计', '贷方合计'].includes(label)
 
 export default function BookkeepingScreen() {
-  const { tenantId, uiMode } = useApp()
+  const { tenantId, uiMode, bumpData } = useApp()
   const [mode, setMode] = useState('chat')
   const [autoCount, setAutoCount] = useState(0)
   const [messages, setMessages] = useState([WELCOME])
@@ -122,6 +122,7 @@ export default function BookkeepingScreen() {
   const [evidenceMap, setEvidenceMap] = useState({})
   const [conversationId, setConversationId] = useState(getItem(`agent_conv_${tenantId}`) || '')
   const scrollRef = useRef(null)
+  const invoiceFilesRef = useRef({})
 
   useEffect(() => {
     setConversationId(getItem(`agent_conv_${tenantId}`) || '')
@@ -239,6 +240,12 @@ export default function BookkeepingScreen() {
     try {
       const r = await api.importInvoice(file, conversationId)
       saveConversation(r.conversation_id)
+      const card = (r.messages || []).find((x) => x.content_type === 'confirm_card')
+      const invoiceObj = card?.payload?.action?.invoice?.invoice
+      const invoiceNo = invoiceObj?.invoice_no
+      if (card?.id && invoiceNo && !invoiceObj?._file_url) {
+        invoiceFilesRef.current[card.id] = { file, invoiceNo }
+      }
       setMessages((m) => [...m, ...(r.messages || [])])
     } catch (e) {
       setMessages((m) => [
@@ -356,6 +363,20 @@ export default function BookkeepingScreen() {
         return next
       })
       await refreshCount()
+      if (ok) {
+        const saved = invoiceFilesRef.current[m.id]
+        if (saved) {
+          try {
+            const vs = await api.listVouchers(tenantId)
+            const target = vs.find((v) => v.summary && v.summary.includes(saved.invoiceNo))
+            if (target) await api.uploadAttachment(target.id, saved.file, 'invoice')
+          } catch (e) {
+            // 附件上传失败不影响已入账结果
+          }
+          delete invoiceFilesRef.current[m.id]
+        }
+        bumpData()
+      }
     } catch (e) {
       setMessages((list) => [
         ...list,

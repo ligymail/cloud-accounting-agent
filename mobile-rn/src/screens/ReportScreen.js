@@ -18,7 +18,7 @@ import { C } from '../theme'
 import { fmt, monthLabel } from '../utils'
 
 export default function ReportScreen() {
-  const { tenantId, period, openSub, uiMode } = useApp()
+  const { tenantId, period, openSub, uiMode, dataVersion } = useApp()
   const [seg, setSeg] = useState('income')
   const [scope, setScope] = useState('month')
   const [loading, setLoading] = useState(false)
@@ -72,7 +72,7 @@ export default function ReportScreen() {
     return () => {
       alive = false
     }
-  }, [tenantId, range])
+  }, [tenantId, range, dataVersion])
 
   const expenseBreakdown = useMemo(() => {
     if (!income) return []

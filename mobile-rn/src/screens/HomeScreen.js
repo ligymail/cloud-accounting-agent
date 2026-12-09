@@ -16,7 +16,7 @@ const EXPENSE_GROUPS = [
 ]
 
 export default function HomeScreen() {
-  const { tenantId, period, openSub, goTab, uiMode } = useApp()
+  const { tenantId, period, openSub, goTab, uiMode, dataVersion } = useApp()
   const [tenant, setTenant] = useState({ name: '我的企业' })
   const [dash, setDash] = useState({
     revenue: 0,
@@ -63,7 +63,7 @@ export default function HomeScreen() {
     return () => {
       alive = false
     }
-  }, [tenantId, period])
+  }, [tenantId, period, dataVersion])
 
   return (
     <ScreenScroll>
