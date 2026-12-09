@@ -11,6 +11,8 @@
 __pycache__/
 *.pyc
 node_modules/
+mobile-rn/.expo/
+mobile-rn/dist-web/
 
 # 数据库与构建产物
 *.db
