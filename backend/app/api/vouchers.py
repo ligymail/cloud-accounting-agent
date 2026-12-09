@@ -1,6 +1,7 @@
 """凭证 API：创建（借贷平衡校验）、查询、确认、审核、红冲、删除、附件。"""
 import os
 import uuid
+from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -348,18 +349,28 @@ async def delete_voucher(
     v = await _load_voucher(db, voucher_id)
     if not v or v.tenant_id != token_tid:
         raise HTTPException(404, "凭证不存在")
-    if v.status not in ("draft", "pending"):
+    current_period = date.today().strftime("%Y-%m")
+    if v.status not in ("draft", "pending") and v.period != current_period:
         raise HTTPException(
-            400, "已入账凭证不能删除，请使用「红字冲销」保留完整账务痕迹"
+            400, "仅允许删除当月凭证；历史凭证请使用「红字冲销」保留完整账务痕迹"
         )
     await _ensure_period_open(db, token_tid, v.period)
     period = v.period
     voucher_no = v.voucher_no
-    await db.execute(
-        update(SourceDocument)
-        .where(SourceDocument.voucher_id == v.id)
-        .values(voucher_id=None)
+    docs = list(
+        (
+            await db.execute(
+                select(SourceDocument).where(SourceDocument.voucher_id == v.id)
+            )
+        ).scalars()
     )
+    for doc in docs:
+        if doc.file_url and doc.file_url.startswith("/uploads/"):
+            try:
+                (_UPLOAD_DIR / Path(doc.file_url).name).unlink(missing_ok=True)
+            except OSError:
+                pass
+        await db.delete(doc)
     await db.execute(
         delete(VoucherEvidenceException).where(
             VoucherEvidenceException.voucher_id == v.id

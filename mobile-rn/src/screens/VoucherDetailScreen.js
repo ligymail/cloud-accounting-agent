@@ -18,7 +18,7 @@ import {
   tx,
 } from '../components/ui'
 import { C } from '../theme'
-import { fmt } from '../utils'
+import { currentPeriod, fmt } from '../utils'
 
 const DOC_TYPES = [
   { value: 'invoice', label: '发票' },
@@ -395,13 +395,13 @@ export default function VoucherDetailScreen({ payload }) {
             </View>
           ) : null}
 
-          {v.status === 'draft' || v.status === 'pending' ? (
+          {v.status === 'draft' || v.status === 'pending' || v.period === currentPeriod() ? (
             <Btn variant="ghost" style={{ marginTop: 10 }} onPress={remove}>
               <Text style={tx(14, C.danger, '600')}>删除凭证</Text>
             </Btn>
           ) : (
             <Text style={tx(12, C.text3, '400', { marginTop: 10, textAlign: 'center' })}>
-              已入账凭证不可删除，如需更正请使用「红字冲销」
+              历史期间凭证不可删除，如需更正请使用「红字冲销」
             </Text>
           )}
         </>

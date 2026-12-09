@@ -5,10 +5,11 @@ import { useApp } from '../store/AppContext'
 import { Card, Empty, NavBar, ScreenScroll, Tag, tx } from '../components/ui'
 import { PeriodPicker } from '../components/PeriodPicker'
 import { C } from '../theme'
-import { fmt, fmtNum } from '../utils'
+import { currentPeriod, fmt, fmtNum } from '../utils'
 
 export default function FlowScreen() {
-  const { tenantId, period, setPeriod, openSub, dataVersion } = useApp()
+  const { tenantId, period, setPeriod, openSub, dataVersion, dialog, bumpData } = useApp()
+  const thisMonth = currentPeriod()
   const [vouchers, setVouchers] = useState([])
   const [refreshing, setRefreshing] = useState(false)
 
@@ -28,6 +29,21 @@ export default function FlowScreen() {
       // 忽略刷新失败
     } finally {
       setRefreshing(false)
+    }
+  }
+
+  async function removeVoucher(it) {
+    const ok = await dialog.confirm(
+      `删除 ${it.voucher_no}？`,
+      '删除后该凭证及其分录、附件将被移除，且不可恢复。'
+    )
+    if (!ok) return
+    try {
+      await api.deleteVoucher(it.id)
+      setVouchers((vs) => vs.filter((v) => v.id !== it.id))
+      bumpData()
+    } catch (e) {
+      dialog.alert('删除失败', e.message)
     }
   }
 
@@ -104,7 +120,13 @@ export default function FlowScreen() {
               const isOut = it.cls === 'out'
               const amount = it.cash || it.entries.filter((e) => e.direction === 'debit').reduce((s, e) => s + e.amount, 0)
               return (
-                <Pressable key={it.id} onPress={() => openSub('voucher', { id: it.id })}>
+                <Pressable
+                  key={it.id}
+                  onPress={() => openSub('voucher', { id: it.id })}
+                  onLongPress={() => {
+                    if (it.period === thisMonth) removeVoucher(it)
+                  }}
+                >
                   <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11, paddingHorizontal: 13, marginBottom: 8 }}>
                     <View
                       style={{
@@ -130,6 +152,11 @@ export default function FlowScreen() {
                       {it.cash > 0 ? '+' : it.cash < 0 ? '-' : ''}
                       {fmtNum(Math.abs(amount))}
                     </Text>
+                    {it.period === thisMonth ? (
+                      <Pressable onPress={() => removeVoucher(it)} hitSlop={10} style={{ paddingLeft: 8 }}>
+                        <Text style={tx(11, C.danger, '600')}>删除</Text>
+                      </Pressable>
+                    ) : null}
                   </Card>
                 </Pressable>
               )
