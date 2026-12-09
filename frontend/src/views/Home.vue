@@ -2,7 +2,6 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { api } from '../api'
 import { fmt, monthLabel } from '../utils'
-import PeriodPicker from '../components/PeriodPicker.vue'
 
 const tenantId = inject('tenantId')
 const openSub = inject('openSub')
@@ -59,7 +58,6 @@ watch(period, load)
       <div class="t">{{ tenant.name }}</div>
       <div class="spacer"></div>
       <span class="tag high">经营良好</span>
-      <PeriodPicker />
     </div>
 
     <div class="big-num">

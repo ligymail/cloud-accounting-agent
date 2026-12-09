@@ -63,13 +63,13 @@ onMounted(async () => {
     <div class="card" style="padding: 14px; margin-bottom: 12px">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
         <div>
-          <div style="font-size: 14px; font-weight: 600">{{ uiMode === 'boss' ? '老板模式' : '专业模式' }}</div>
+          <div style="font-size: 14px; font-weight: 600">{{ uiMode === 'boss' ? '老板模式' : '会计模式' }}</div>
           <div style="font-size: 12px; color: var(--text-3); margin-top: 3px; line-height: 1.5">
             {{ uiMode === 'boss' ? '用业务语言记账，借贷、科目、结账等专业操作已隐藏' : '显示科目、借贷、结账等专业功能' }}
           </div>
         </div>
         <button class="btn btn-soft btn-sm" style="white-space: nowrap" @click="toggleMode">
-          {{ uiMode === 'boss' ? '切换专业模式' : '切换老板模式' }}
+          {{ uiMode === 'boss' ? '切换会计模式' : '切换老板模式' }}
         </button>
       </div>
     </div>

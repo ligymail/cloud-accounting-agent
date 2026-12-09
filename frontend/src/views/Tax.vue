@@ -2,7 +2,6 @@
 import { inject, onMounted, ref, watch } from 'vue'
 import { api } from '../api'
 import { fmt } from '../utils'
-import PeriodPicker from '../components/PeriodPicker.vue'
 
 const tenantId = inject('tenantId')
 const openSub = inject('openSub')
@@ -32,7 +31,6 @@ watch(period, load)
       <div class="t">税务</div>
       <div class="spacer"></div>
       <span class="tag info" style="cursor: pointer" @click="openSub('invoice')">发票管理</span>
-      <PeriodPicker />
       <span class="tag info">{{ tax ? (tax.tax_type === 'small' ? '小规模纳税人' : '一般纳税人') : '' }}</span>
     </div>
 

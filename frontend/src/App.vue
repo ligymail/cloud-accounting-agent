@@ -179,11 +179,11 @@ const tabList = computed(() =>
           <button class="btn btn-soft btn-sm" @click="closeSub">关闭</button>
         </div>
         <div class="card" style="padding: 26px 18px; text-align: center">
-          <div style="font-size: 15px; font-weight: 600; margin-bottom: 8px">该功能属于专业模式</div>
+          <div style="font-size: 15px; font-weight: 600; margin-bottom: 8px">该功能属于会计模式</div>
           <div style="font-size: 13px; color: var(--text-3); line-height: 1.7">
-            老板模式下，借贷、科目、结账等专业操作默认隐藏，避免干扰日常记账。需要查看时切换到专业模式即可。
+            老板模式下，借贷、科目、结账等专业操作默认隐藏，避免干扰日常记账。需要查看时切换到会计模式即可。
           </div>
-          <button class="btn btn-primary" style="margin-top: 16px" @click="setUiMode('pro')">切换到专业模式</button>
+          <button class="btn btn-primary" style="margin-top: 16px" @click="setUiMode('pro')">切换到会计模式</button>
         </div>
       </div>
       <div v-else-if="subComp" class="subpage">
