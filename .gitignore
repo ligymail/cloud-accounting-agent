@@ -13,6 +13,7 @@ __pycache__/
 node_modules/
 mobile-rn/.expo/
 mobile-rn/dist-web/
+release/
 
 # 数据库与构建产物
 *.db

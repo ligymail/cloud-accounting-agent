@@ -33,10 +33,27 @@ async function request(path, options = {}) {
 
 export function filePart(asset, fallbackName = 'file') {
   if (!asset) return null
+  const type = asset.mimeType || asset.type || 'application/octet-stream'
+  let name = asset.name || asset.fileName || fallbackName
+  if (!/\.[a-z0-9]+$/i.test(name)) {
+    const ext =
+      {
+        'image/jpeg': '.jpg',
+        'image/jpg': '.jpg',
+        'image/png': '.png',
+        'image/webp': '.webp',
+        'image/heic': '.heic',
+        'image/heif': '.heif',
+        'application/pdf': '.pdf',
+        'text/xml': '.xml',
+        'application/xml': '.xml',
+      }[type] || ''
+    name += ext
+  }
   return {
     uri: asset.uri,
-    name: asset.name || asset.fileName || fallbackName,
-    type: asset.mimeType || asset.type || 'application/octet-stream',
+    name,
+    type,
     file: asset.file,
   }
 }
@@ -49,16 +66,31 @@ function appendFile(fd, field, f) {
 }
 
 async function requestForm(path, fd) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: fd,
+  // Expo SDK 58 的全局 fetch 不支持 React Native 的 { uri, name, type } 文件分段，
+  // 这里改用原生 XHR 发送 multipart，保证拍照/选图上传可用。
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_BASE}${path}`)
+    const token = getItem('token')
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.timeout = 120000
+    xhr.onload = () => {
+      let body = null
+      try {
+        body = JSON.parse(xhr.responseText)
+      } catch (e) {
+        body = null
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body)
+      } else {
+        reject(new Error(detailMessage(body, xhr.status)))
+      }
+    }
+    xhr.onerror = () => reject(new Error('网络请求失败，请检查网络后重试'))
+    xhr.ontimeout = () => reject(new Error('上传超时，请重试'))
+    xhr.send(fd)
   })
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(detailMessage(body, res.status))
-  }
-  return res.json()
 }
 
 export const api = {

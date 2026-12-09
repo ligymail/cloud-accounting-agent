@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import * as DocumentPicker from 'expo-document-picker'
 import * as ImagePicker from 'expo-image-picker'
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator'
 import { LinearGradient } from 'expo-linear-gradient'
 import { api, filePart } from '../api'
 import { useApp } from '../store/AppContext'
@@ -207,9 +208,28 @@ export default function BookkeepingScreen() {
     send(message)
   }
 
+  async function normalizeImage(asset) {
+    // 手机相机可能输出 HEIC/HEIF 或超大图，统一转成 JPEG 后再上传
+    try {
+      const out = await manipulateAsync(asset.uri, [], {
+        compress: 0.85,
+        format: SaveFormat.JPEG,
+      })
+      return {
+        ...asset,
+        uri: out.uri,
+        fileName: `invoice_${Date.now()}.jpg`,
+        mimeType: 'image/jpeg',
+      }
+    } catch (e) {
+      return asset
+    }
+  }
+
   async function importPicked(asset) {
     if (!asset || importing) return
-    const file = filePart(asset, 'invoice')
+    const normalized = await normalizeImage(asset)
+    const file = filePart(normalized, 'invoice.jpg')
     setMessages((m) => [
       ...m,
       { role: 'user', content_type: 'text', content: `导入数电票：${file.name}`, payload: null },
@@ -252,10 +272,22 @@ export default function BookkeepingScreen() {
     try {
       if (fromCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync()
-        if (!perm.granted) return
+        if (!perm.granted) {
+          setMessages((m) => [
+            ...m,
+            { role: 'agent', content_type: 'text', content: '未获得相机权限，请在系统设置中允许后重试', payload: null },
+          ])
+          return
+        }
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
-        if (!perm.granted) return
+        if (!perm.granted) {
+          setMessages((m) => [
+            ...m,
+            { role: 'agent', content_type: 'text', content: '未获得相册权限，请在系统设置中允许后重试', payload: null },
+          ])
+          return
+        }
       }
       const res = fromCamera
         ? await ImagePicker.launchCameraAsync({ quality: 0.9 })
@@ -265,7 +297,10 @@ export default function BookkeepingScreen() {
       if (kind === 'invoice') await importPicked(asset)
       return asset
     } catch (e) {
-      // 忽略
+      setMessages((m) => [
+        ...m,
+        { role: 'agent', content_type: 'text', content: `图片选择失败：${e.message}`, payload: null },
+      ])
     }
   }
 
