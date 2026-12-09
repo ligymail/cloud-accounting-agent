@@ -166,24 +166,34 @@ function Root() {
       ) : (
         <View style={styles.center}>
           <View style={{ flex: 1, width: '100%' }}>
-            <View style={[styles.page, { display: tab === 'home' ? 'flex' : 'none' }]}>
-              <HomeScreen />
-            </View>
             <View style={[styles.page, { display: tab === 'book' ? 'flex' : 'none' }]}>
               <BookkeepingScreen />
             </View>
-            <View style={[styles.page, { display: tab === 'flow' ? 'flex' : 'none' }]}>
-              <FlowScreen />
-            </View>
-            <View style={[styles.page, { display: tab === 'report' ? 'flex' : 'none' }]}>
-              <ReportScreen />
-            </View>
-            <View style={[styles.page, { display: tab === 'tax' ? 'flex' : 'none' }]}>
-              <TaxScreen />
-            </View>
-            <View style={[styles.page, { display: tab === 'mine' ? 'flex' : 'none' }]}>
-              <MineScreen />
-            </View>
+            {tab === 'home' ? (
+              <View style={styles.page}>
+                <HomeScreen />
+              </View>
+            ) : null}
+            {tab === 'flow' ? (
+              <View style={styles.page}>
+                <FlowScreen />
+              </View>
+            ) : null}
+            {tab === 'report' ? (
+              <View style={styles.page}>
+                <ReportScreen />
+              </View>
+            ) : null}
+            {tab === 'tax' ? (
+              <View style={styles.page}>
+                <TaxScreen />
+              </View>
+            ) : null}
+            {tab === 'mine' ? (
+              <View style={styles.page}>
+                <MineScreen />
+              </View>
+            ) : null}
           </View>
           <TabBar />
         </View>
